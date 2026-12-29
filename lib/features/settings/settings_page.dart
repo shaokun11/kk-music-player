@@ -199,10 +199,24 @@ class SettingsPage extends ConsumerWidget {
                   subtitle: Text('本地优先 · 清新简约的音乐播放器'),
                 ),
                 const Divider(height: 1, indent: 56),
-                ListTile(
-                  leading: const Icon(Icons.info_outline_rounded),
-                  title: const Text('版本'),
-                  trailing: const Text('1.0.0'),
+                Consumer(
+                  builder: (context, ref, _) {
+                    final info = ref.watch(appVersionProvider).asData?.value;
+                    final text = info == null || info.version.isEmpty
+                        ? '0.2.2'
+                        : '${info.version} (${info.build})';
+                    return ListTile(
+                      leading: const Icon(Icons.info_outline_rounded),
+                      title: const Text('版本'),
+                      trailing: Text(
+                        text,
+                        style: textTheme.labelLarge?.copyWith(
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                    );
+                  },
                 ),
               ],
             ),

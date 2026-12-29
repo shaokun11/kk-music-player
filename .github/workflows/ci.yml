@@ -126,6 +126,7 @@ jobs:
             echo "## 安装说明"
             echo
             echo "- 多数手机选 \`arm64-v8a\`；老旧 32 位设备选 \`armeabi-v7a\`；不确定就下 \`universal\`。"
+            echo "- v0.2.2 起签名固定，可直接覆盖安装旧版本；从 v0.2.1 及更早版本升级需卸载重装一次（之后不再需要）。"
             echo
             echo "## 变更记录"
             gh api -X POST "repos/${{ github.repository }}/releases/generate-notes" -f tag_name="$TAG" --jq '.body' || echo "- 见 commit 历史"

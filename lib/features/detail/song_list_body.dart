@@ -43,7 +43,12 @@ class SongListBody extends ConsumerWidget {
         ],
       );
     }
-    return SongListView(songs: list, header: header, onRemove: onRemove);
+    return SongListView(
+      songs: list,
+      header: header,
+      onRemove: onRemove,
+      removeLabel: '从歌单移除',
+    );
   }
 }
 

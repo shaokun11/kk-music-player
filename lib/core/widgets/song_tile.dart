@@ -10,6 +10,7 @@ class SongTile extends ConsumerWidget {
   final VoidCallback? onTap;
   final VoidCallback? onLongPress;
   final Widget? trailing;
+  final Widget? leading;
   final bool showArtwork;
   final bool showDuration;
   final bool selected;
@@ -21,6 +22,7 @@ class SongTile extends ConsumerWidget {
     this.onTap,
     this.onLongPress,
     this.trailing,
+    this.leading,
     this.showArtwork = true,
     this.showDuration = true,
     this.selected = false,
@@ -59,6 +61,10 @@ class SongTile extends ConsumerWidget {
               ),
           child: Row(
             children: [
+              if (leading != null) ...[
+                leading!,
+                const SizedBox(width: AppSpacing.md),
+              ],
               if (showArtwork) ...[
                 InlineArtwork(
                   artworkKey: song.albumId,

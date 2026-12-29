@@ -60,6 +60,19 @@ class ScannedSong {
   );
 }
 
+/// 批量删除结果：key 为歌曲 uri（无 uri 时为 path）。
+class DeleteResult {
+  final List<String> deleted;
+  final List<String> failed;
+  final bool cancelled;
+
+  const DeleteResult({
+    this.deleted = const [],
+    this.failed = const [],
+    this.cancelled = false,
+  });
+}
+
 /// Android MediaStore / SAF 通道。
 ///
 /// 其它平台尚未实现原生侧：所有调用在 [MissingPluginException] 时返回"空结果"
@@ -114,13 +127,37 @@ class MediaStoreApi {
   Future<List<ScannedSong>> pickFiles() async =>
       _parse(await _invoke<List<dynamic>>('pickFiles'));
 
-  /// 删除歌曲文件。返回 deleted / cancelled / failed。
-  Future<String> deleteSong({
-    required String uri,
-    required String path,
-  }) async =>
-      await _invoke<String>('deleteSong', {'uri': uri, 'path': path}) ??
-      'failed';
+  /// 批量删除歌曲文件（系统只弹一次确认）。结果里的 key 为 uri，无 uri 时为 path。
+  Future<DeleteResult> deleteSongs(
+    Iterable<({String uri, String path})> items,
+  ) async {
+    final list = items.toList();
+    if (list.isEmpty) return const DeleteResult();
+    final keys = [for (final i in list) i.uri.isNotEmpty ? i.uri : i.path];
+    try {
+      final raw = await _invoke<Map<dynamic, dynamic>>('deleteSongs', {
+        'items': [
+          for (final i in list) {'uri': i.uri, 'path': i.path},
+        ],
+      });
+      if (raw == null) return DeleteResult(failed: keys);
+      return DeleteResult(
+        deleted: ((raw['deleted'] as List?) ?? const []).cast<String>(),
+        failed: ((raw['failed'] as List?) ?? const []).cast<String>(),
+        cancelled: raw['cancelled'] == true,
+      );
+    } on PlatformException {
+      return DeleteResult(failed: keys);
+    }
+  }
+
+  /// 删除单曲文件。返回 deleted / cancelled / failed。
+  Future<String> deleteSong({required String uri, required String path}) async {
+    final result = await deleteSongs([(uri: uri, path: path)]);
+    if (result.deleted.isNotEmpty) return 'deleted';
+    if (result.cancelled) return 'cancelled';
+    return 'failed';
+  }
 
   Future<Uint8List?> readRange({
     required String uri,

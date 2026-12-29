@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:kk_music/core/widgets/app_toast.dart';
 import 'package:kk_music/app/theme.dart';
 import 'package:kk_music/core/db/database.dart';
 import 'package:kk_music/core/providers.dart';
@@ -118,21 +119,18 @@ class _FolderTile extends ConsumerWidget {
   Future<void> _toggleExclude(BuildContext context, WidgetRef ref) async {
     final settings = ref.read(settingsProvider).value ?? const AppSettings();
     final excluded = List<String>.from(settings.excludedFolders);
-    final messenger = ScaffoldMessenger.of(context);
     if (excluded.contains(folder.path)) {
       excluded.remove(folder.path);
       ref
           .read(settingsProvider.notifier)
           .mutate((current) => current.copyWith(excludedFolders: excluded));
-      messenger.showSnackBar(SnackBar(content: Text('已恢复扫描「${folder.name}」')));
+      showAppToast(context, '已恢复扫描「${folder.name}」');
     } else {
       excluded.add(folder.path);
       ref
           .read(settingsProvider.notifier)
           .mutate((current) => current.copyWith(excludedFolders: excluded));
-      messenger.showSnackBar(
-        SnackBar(content: Text('已排除「${folder.name}」，重新扫描后生效')),
-      );
+      showAppToast(context, '已排除「${folder.name}」，重新扫描后生效');
     }
   }
 }

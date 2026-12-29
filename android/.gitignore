@@ -7,8 +7,7 @@ gradle-wrapper.jar
 GeneratedPluginRegistrant.java
 .cxx/
 
-# Remember to never publicly share your keystore.
-# See https://flutter.dev/to/reference-keystore
-key.properties
+# 发布签名：kk-music-release.jks 与 key.properties 故意纳入版本控制，
+# 保证每次 CI 产出的 APK 签名一致、可直接覆盖安装（见 README「签名」）。
+# 其它本地调试用的 keystore 仍忽略。
 **/*.keystore
-**/*.jks

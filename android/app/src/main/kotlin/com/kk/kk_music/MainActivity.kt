@@ -66,7 +66,15 @@ class MainActivity : AudioServiceActivity() {
                 )
             }
             "pickFiles" -> pickFiles(result)
-            "deleteSong" -> deleteSong(call.argument<String>("uri"), call.argument<String>("path"), result)
+            "deleteSong" -> {
+                val uri = call.argument<String>("uri")
+                val path = call.argument<String>("path")
+                deleteSongs(listOf(mapOf("uri" to uri, "path" to path)), result)
+            }
+            "deleteSongs" -> deleteSongs(
+                call.argument<List<Any?>>("items").orEmpty().mapNotNull { it as? Map<*, *> },
+                result,
+            )
             "readRange" -> runAsync(result) { readRange(call) }
             "readSiblingLyric" -> runAsync(result) { readSiblingLyric(call) }
             else -> result.notImplemented()
@@ -266,9 +274,7 @@ class MainActivity : AudioServiceActivity() {
             return
         }
         if (requestCode == REQ_DELETE) {
-            val pending = pendingDeleteResult
-            pendingDeleteResult = null
-            pending?.success(if (resultCode == Activity.RESULT_OK) "deleted" else "cancelled")
+            finishDelete(resultCode == Activity.RESULT_OK)
             return
         }
         super.onActivityResult(requestCode, resultCode, data)
@@ -332,52 +338,116 @@ class MainActivity : AudioServiceActivity() {
         return safSongToMap(file, resolveMediaStore = false)
     }
 
+    /** 待确认的批量删除：已直接删除成功的 key、失败的 key、等待系统确认的条目 */
+    private var pendingDeleteDone: MutableList<String> = mutableListOf()
+    private var pendingDeleteFailed: MutableList<String> = mutableListOf()
+    private var pendingDeleteItems: List<Map<*, *>> = emptyList()
+
     /**
-     * 删除歌曲文件：
-     * - MediaStore 条目：Android 11+ 弹出系统确认框（createDeleteRequest），低版本直接 ContentResolver.delete
-     * - SAF 文档：deleteDocument（需要目录授权时给过写权限）
+     * 批量删除歌曲文件，返回 {deleted: [key], failed: [key], cancelled: bool}（key 为 uri，无 uri 时为 path）。
+     * - MediaStore 条目：合并成一次系统确认（createDeleteRequest，Android 11+）
+     * - 其它 SAF 文档：优先按文件路径找到 MediaStore 记录走系统确认；否则 deleteDocument（需要目录写权限）
      * - 普通路径：直接删除文件
-     * 返回 deleted / cancelled / failed。
      */
-    private fun deleteSong(uri: String?, path: String?, result: MethodChannel.Result) {
-        when {
-            uri != null && uri.startsWith("content://media/") -> {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                    pendingDeleteResult = result
-                    try {
-                        val request = MediaStore.createDeleteRequest(contentResolver, listOf(Uri.parse(uri)))
-                        startIntentSenderForResult(request.intentSender, REQ_DELETE, null, 0, 0, 0)
-                    } catch (t: Throwable) {
-                        pendingDeleteResult = null
-                        result.error("KK_ERROR", t.message, null)
-                    }
-                } else {
-                    val rows = try {
-                        contentResolver.delete(Uri.parse(uri), null, null)
-                    } catch (_: Throwable) {
-                        0
-                    }
-                    result.success(if (rows > 0) "deleted" else "failed")
-                }
-            }
-            uri != null && uri.startsWith("content://") -> {
-                val ok = try {
-                    DocumentsContract.deleteDocument(contentResolver, Uri.parse(uri))
-                } catch (_: Throwable) {
-                    false
-                }
-                result.success(if (ok) "deleted" else "failed")
-            }
-            path != null && path.isNotBlank() -> {
-                val ok = try {
-                    File(path).delete()
-                } catch (_: Throwable) {
-                    false
-                }
-                result.success(if (ok) "deleted" else "failed")
-            }
-            else -> result.success("failed")
+    private fun deleteSongs(raw: List<Map<*, *>>, result: MethodChannel.Result) {
+        if (pendingDeleteResult != null) {
+            result.error("KK_BUSY", "delete in progress", null)
+            return
         }
+        val items = raw.map { mapOf("uri" to it["uri"] as? String, "path" to it["path"] as? String) }
+        if (items.isEmpty()) {
+            result.success(mapOf("deleted" to emptyList<String>(), "failed" to emptyList<String>(), "cancelled" to false))
+            return
+        }
+        fun keyOf(item: Map<*, *>) = (item["uri"] as? String)?.takeIf { it.isNotBlank() } ?: (item["path"] as? String) ?: ""
+
+        val mediaUris = LinkedHashMap<String, MutableList<Map<*, *>>>()
+        val deleted = mutableListOf<String>()
+        val failed = mutableListOf<String>()
+        for (item in items) {
+            val uri = item["uri"] as? String
+            val path = item["path"] as? String
+            when {
+                uri != null && uri.startsWith("content://media/") ->
+                    mediaUris.getOrPut(uri) { mutableListOf() }.add(item)
+                uri != null && uri.startsWith("content://") -> {
+                    val mediaUri = path?.takeIf { it.startsWith("/") }
+                        ?.let { mediaStoreSongByPath(it)?.get("uri") as? String }
+                    if (mediaUri != null) {
+                        mediaUris.getOrPut(mediaUri) { mutableListOf() }.add(item)
+                    } else {
+                        val ok = try {
+                            DocumentsContract.deleteDocument(contentResolver, Uri.parse(uri))
+                        } catch (_: Throwable) {
+                            false
+                        }
+                        if (ok) deleted.add(keyOf(item)) else failed.add(keyOf(item))
+                    }
+                }
+                path != null && path.isNotBlank() -> {
+                    val ok = try {
+                        File(path).delete()
+                    } catch (_: Throwable) {
+                        false
+                    }
+                    if (ok) deleted.add(keyOf(item)) else failed.add(keyOf(item))
+                }
+                else -> failed.add(keyOf(item))
+            }
+        }
+        if (mediaUris.isEmpty()) {
+            result.success(mapOf("deleted" to deleted, "failed" to failed, "cancelled" to false))
+            return
+        }
+        val waiting = mediaUris.values.flatten()
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+            var removed = 0
+            for (uri in mediaUris.keys) {
+                removed += try {
+                    contentResolver.delete(Uri.parse(uri), null, null)
+                } catch (_: Throwable) {
+                    0
+                }
+            }
+            if (removed > 0) deleted.addAll(waiting.map { keyOf(it) })
+            else failed.addAll(waiting.map { keyOf(it) })
+            result.success(mapOf("deleted" to deleted, "failed" to failed, "cancelled" to (removed == 0)))
+            return
+        }
+        pendingDeleteResult = result
+        pendingDeleteDone = deleted
+        pendingDeleteFailed = failed
+        pendingDeleteItems = waiting
+        try {
+            val request = MediaStore.createDeleteRequest(contentResolver, mediaUris.keys.map { Uri.parse(it) })
+            startIntentSenderForResult(request.intentSender, REQ_DELETE, null, 0, 0, 0)
+        } catch (t: Throwable) {
+            pendingDeleteResult = null
+            result.error("KK_ERROR", t.message, null)
+        }
+    }
+
+    private fun finishDelete(ok: Boolean) {
+        val pending = pendingDeleteResult
+        val deleted = pendingDeleteDone
+        val failed = pendingDeleteFailed
+        val waiting = pendingDeleteItems
+        pendingDeleteResult = null
+        pendingDeleteDone = mutableListOf()
+        pendingDeleteFailed = mutableListOf()
+        pendingDeleteItems = emptyList()
+        if (ok) {
+            deleted.addAll(waiting.map { (it["uri"] as? String)?.takeIf { k -> k.isNotBlank() } ?: (it["path"] as? String) ?: "" })
+        } else {
+            failed.addAll(waiting.map { (it["uri"] as? String)?.takeIf { k -> k.isNotBlank() } ?: (it["path"] as? String) ?: "" })
+        }
+        pending?.success(
+            mapOf(
+                "deleted" to deleted.distinct(),
+                "failed" to failed.distinct(),
+                "cancelled" to !ok,
+            )
+        )
     }
 
     private fun scanTree(treeUri: String, resolveMediaStore: Boolean = false): List<Map<String, Any?>> {

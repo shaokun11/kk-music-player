@@ -26,6 +26,14 @@ final searchResultsProvider = FutureProvider.autoDispose<List<Song>>((
 ) async {
   final query = ref.watch(searchQueryProvider).trim();
   if (query.isEmpty) return const [];
+  // 曲库结构（曲目集合 / 隐藏状态）变化时重新查询，移除或删除后结果能及时刷新
+  ref.watch(
+    songsProvider.select(
+      (value) =>
+          value.asData?.value.map((s) => '${s.path}:${s.isHidden}').join('|') ??
+          '',
+    ),
+  );
   await Future<void>.delayed(const Duration(milliseconds: 220));
   return ref.read(databaseProvider).searchSongs(query);
 });

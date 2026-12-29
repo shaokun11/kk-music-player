@@ -12,6 +12,7 @@
 - **歌词**：同名 .lrc（GBK/UTF-16/UTF-8 自动识别）、内嵌歌词（ID3 USLT / FLAC）、在线歌词（LRCLIB）；Android 11+ 分区存储下可在播放页一键授权歌词所在文件夹；歌词不对可**重新获取 / 在线搜索纠正 / 手动编辑**，也可对单曲关闭歌词（显示粒子动画）
 - **曲库**：歌曲 / 专辑 / 歌手 / 文件夹 / 歌单，搜索、排序、收藏、播放历史；正在播放的曲目在列表中高亮，返回列表或切歌时自动滚动到它的位置
 - **移除与删除**：长按歌曲可「从曲库移除」（隐藏并记住，可在「设置 → 已移除的歌曲」恢复）或「删除音乐文件」（连同磁盘文件，经系统确认）
+- **批量操作**：长按菜单右上角「多选」进入多选，可批量播放 / 下一首播放 / 加入队列 / 加入歌单 / 收藏 / 从曲库移除 / 删除文件（歌单内可批量移除）；系统删除确认只弹一次
 - **手动添加**：手动添加音乐文件或文件夹，不受最短时长与排除文件夹规则限制（设置 → 手动添加音乐）
 - **界面**：Material 3，深浅色，6 套配色可切换（雾蓝 / 暖杏 / 暮紫 / 玫瑰 / 石墨 / 苔绿）；播放页为黑胶唱片旋转 + 唱臂 + 频谱 + 模糊封面背景，歌词高亮自动滚动
 
@@ -44,7 +45,13 @@ GitHub Actions（`.github/workflows/ci.yml`）：
 - push 到 `master`、手动触发：构建 release APK（`arm64-v8a`、`armeabi-v7a` 分包 + `universal`），作为本次运行的 artifact 提供
 - 推送 `v*` 标签（如 `v0.1.0`）：构建并自动创建 GitHub Release，附带安装说明与变更记录
 
-正式签名（可选）：在仓库 Secrets 中配置 `ANDROID_KEYSTORE_BASE64`（keystore 文件的 base64）、`ANDROID_KEYSTORE_PASSWORD`、`ANDROID_KEY_ALIAS`、`ANDROID_KEY_PASSWORD`；未配置时 release 包使用 debug 签名。本地构建同样支持：在 `android/key.properties` 中填写 `storeFile / storePassword / keyAlias / keyPassword`（文件已被 gitignore）。
+## 签名与覆盖安装
+
+Release 包使用仓库内固定的签名密钥（`android/app/kk-music-release.jks` + `android/key.properties`，已纳入版本控制），因此 **CI 产出的每个版本都可以直接覆盖安装到旧版本之上，不需要卸载重装**，本地数据（收藏、歌单、设置、移除列表、歌词偏好）会保留。
+
+- 从 **v0.2.2 起**签名固定；v0.2.1 及更早的 Release 用的是 CI 临时 debug 签名，升级到 v0.2.2 时需要卸载重装一次，之后都不再需要。
+- 代价：密钥是公开的，任何人都能打出可覆盖安装的包。这是个人项目的取舍；若要改为私密签名，在仓库 Secrets 中配置 `ANDROID_KEYSTORE_BASE64`、`ANDROID_KEYSTORE_PASSWORD`、`ANDROID_KEY_ALIAS`、`ANDROID_KEY_PASSWORD`，CI 会优先使用 Secrets（建议导入同一把密钥，否则已安装用户又要重装）。
+- 数据库结构变更从 v0.2.2 起采用增量迁移，不再清库。
 
 ## 应用图标
 
@@ -88,3 +95,4 @@ android/
 - 同名 .lrc：Android 11+ 分区存储下系统媒体库目录中的 .lrc 可能无法直接读取，此时依次尝试内嵌歌词与在线歌词；播放页会提示「授权歌词文件夹」，授权后自动重新加载。授权只持久化目录访问权限，不会把该目录加入扫描（不会产生重复曲目）
 - 在线歌词来自 LRCLIB（免费、无需 key），可在设置中关闭
 - 仅实现 Android 平台。Dart 侧所有原生通道调用在缺少原生实现（如 iOS）时返回空结果而不崩溃；iOS 工程可用 `flutter create --platforms=ios --org com.kk --project-name kk_music .` 创建后接入
+- 应用内「关于 → 版本」读取 APK 的 versionName / versionCode（CI 按 tag 注入，如 0.2.2 (9)）

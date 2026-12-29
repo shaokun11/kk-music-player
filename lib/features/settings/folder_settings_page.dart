@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:kk_music/core/widgets/app_toast.dart';
 import 'package:kk_music/app/theme.dart';
 import 'package:kk_music/core/providers.dart';
 import 'package:kk_music/core/settings/settings.dart';
@@ -212,8 +213,7 @@ class FolderSettingsPage extends ConsumerWidget {
     final folders = List<String>.from(settings.customFolders);
     if (folders.contains(uri)) {
       if (context.mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(const SnackBar(content: Text('这个文件夹已经添加过了')));
+        showAppToast(context, '这个文件夹已经添加过了');
       }
       return;
     }
@@ -231,8 +231,7 @@ class FolderSettingsPage extends ConsumerWidget {
     if (picked.isEmpty) return;
     await ref.read(scanProvider.notifier).addManualSongs(picked);
     if (context.mounted) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('已手动添加 ${picked.length} 首音乐')));
+      showAppToast(context, '已手动添加 ${picked.length} 首音乐');
     }
   }
 
@@ -243,8 +242,7 @@ class FolderSettingsPage extends ConsumerWidget {
     final folders = List<String>.from(settings.manualFolders);
     if (folders.contains(uri)) {
       if (context.mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(const SnackBar(content: Text('这个文件夹已经添加过了')));
+        showAppToast(context, '这个文件夹已经添加过了');
       }
       return;
     }
@@ -268,8 +266,7 @@ class FolderSettingsPage extends ConsumerWidget {
         .read(settingsProvider.notifier)
         .mutate((current) => current.copyWith(manualFolders: folders));
     if (context.mounted) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('已移除手动文件夹，重新扫描后生效')));
+      showAppToast(context, '已移除手动文件夹，重新扫描后生效');
     }
   }
 
@@ -284,8 +281,7 @@ class FolderSettingsPage extends ConsumerWidget {
         .read(settingsProvider.notifier)
         .mutate((current) => current.copyWith(customFolders: folders));
     if (context.mounted) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('已移除自定义文件夹，重新扫描后生效')));
+      showAppToast(context, '已移除自定义文件夹，重新扫描后生效');
     }
   }
 

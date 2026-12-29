@@ -4,6 +4,7 @@ import 'dart:ui' show FontFeature, ImageFilter;
 import 'package:flutter/material.dart' hide RepeatMode;
 import 'package:flutter/scheduler.dart' show Ticker;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:kk_music/core/widgets/app_toast.dart';
 import 'package:kk_music/core/audio/player_controller.dart';
 import 'package:kk_music/core/db/database.dart';
 import 'package:kk_music/core/lyrics/lrc_repository.dart';
@@ -1045,8 +1046,7 @@ class _LyricsPane extends ConsumerWidget {
         await repository.clearCache(song);
         ref.invalidate(lyricsProvider(song));
         if (context.mounted) {
-          ScaffoldMessenger.of(context)
-              .showSnackBar(const SnackBar(content: Text('已重新获取歌词')));
+          showAppToast(context, '已重新获取歌词');
         }
       case _LyricAction.search:
         await showLyricSearchSheet(context, ref, song);
@@ -1463,8 +1463,7 @@ class _NoLyricsViewState extends ConsumerState<_NoLyricsView> {
       final granted = await api.pickFolder(initialPath: dir);
       if (!mounted) return;
       if (granted == null) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('已授权，正在重新加载歌词')));
+      showAppToast(context, '已授权，正在重新加载歌词');
       ref.invalidate(lyricsProvider(widget.song));
     } finally {
       if (mounted) setState(() => _busy = false);

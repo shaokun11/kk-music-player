@@ -6,6 +6,7 @@ import 'package:kk_music/core/audio/audio_handler.dart';
 import 'package:kk_music/core/db/database.dart';
 import 'package:kk_music/core/platform/media_store_api.dart';
 import 'package:kk_music/core/settings/settings.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -22,6 +23,18 @@ final databaseProvider = Provider<AppDatabase>((ref) {
   final db = AppDatabase();
   ref.onDispose(() => unawaited(db.close()));
   return db;
+});
+
+/// 应用版本（来自 APK 的 versionName / versionCode，CI 按 tag 注入）。
+final appVersionProvider = FutureProvider<({String version, String build})>((
+  ref,
+) async {
+  try {
+    final info = await PackageInfo.fromPlatform();
+    return (version: info.version, build: info.buildNumber);
+  } catch (_) {
+    return (version: '', build: '');
+  }
 });
 
 final settingsRepositoryProvider = Provider<SettingsRepository>(

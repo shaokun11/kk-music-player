@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:kk_music/core/widgets/app_toast.dart';
 import 'package:kk_music/core/db/database.dart';
 import 'package:kk_music/core/lyrics/lrc_repository.dart';
 import 'package:kk_music/core/utils/format.dart';
@@ -70,11 +71,9 @@ class _LyricSearchSheetState extends ConsumerState<_LyricSearchSheet> {
     Navigator.of(context).pop();
     ref.invalidate(lyricsProvider(widget.song));
     if (parsed == null) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('这条歌词无法解析')));
+      showAppToast(context, '这条歌词无法解析');
     } else {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('已使用「${candidate.title}」的歌词')));
+      showAppToast(context, '已使用「${candidate.title}」的歌词');
     }
   }
 
