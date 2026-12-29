@@ -1,0 +1,236 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:kk_music/core/audio/player_controller.dart';
+import 'package:kk_music/core/db/database.dart';
+import 'package:kk_music/core/providers.dart';
+import 'package:kk_music/core/widgets/artwork.dart';
+import 'package:kk_music/features/detail/album_detail_page.dart';
+import 'package:kk_music/features/detail/artist_detail_page.dart';
+import 'package:kk_music/features/library/library_providers.dart';
+
+Future<void> showSongActions(
+  BuildContext context,
+  WidgetRef ref,
+  Song song, {
+  VoidCallback? onRemoved,
+}) {
+  return showModalBottomSheet<void>(
+    context: context,
+    showDragHandle: true,
+    builder: (sheetContext) => _SongActionsSheet(song: song, onRemoved: onRemoved),
+  );
+}
+
+class _SongActionsSheet extends ConsumerWidget {
+  final Song song;
+  final VoidCallback? onRemoved;
+
+  const _SongActionsSheet({required this.song, this.onRemoved});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final scheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+    return SafeArea(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(24, 0, 24, 12),
+            child: Row(
+              children: [
+                InlineArtwork(artworkKey: song.albumId, uri: song.uri, size: 44),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        song.displayTitle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: textTheme.titleSmall,
+                      ),
+                      Text(
+                        song.displayArtist,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: textTheme.bodySmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          ListTile(
+            leading: const Icon(Icons.playlist_play_rounded),
+            title: const Text('下一首播放'),
+            onTap: () {
+              Navigator.of(context).pop();
+              ref.read(playerProvider.notifier).playNext(song);
+            },
+          ),
+          ListTile(
+            leading: const Icon(Icons.queue_music_rounded),
+            title: const Text('添加到播放队列'),
+            onTap: () {
+              Navigator.of(context).pop();
+              ref.read(playerProvider.notifier).addToQueue(song);
+            },
+          ),
+          ListTile(
+            leading: Icon(
+              song.isFavorite
+                  ? Icons.favorite_rounded
+                  : Icons.favorite_border_rounded,
+              color: song.isFavorite ? const Color(0xFFD46A6A) : null,
+            ),
+            title: Text(song.isFavorite ? '取消收藏' : '收藏'),
+            onTap: () {
+              Navigator.of(context).pop();
+              ref.read(databaseProvider).setFavorite(song.id, !song.isFavorite);
+            },
+          ),
+          ListTile(
+            leading: const Icon(Icons.playlist_add_rounded),
+            title: const Text('添加到歌单'),
+            onTap: () {
+              Navigator.of(context).pop();
+              showPlaylistPicker(context, ref, song);
+            },
+          ),
+          if (song.albumId.isNotEmpty)
+            ListTile(
+              leading: const Icon(Icons.album_rounded),
+              title: Text('查看专辑「${song.displayAlbum}」'),
+              onTap: () {
+                Navigator.of(context).pop();
+                AlbumDetailPage.push(context, song.albumId, song.displayAlbum);
+              },
+            ),
+          if (song.artist.trim().isNotEmpty)
+            ListTile(
+              leading: const Icon(Icons.person_rounded),
+              title: Text('查看歌手「${song.artist}」'),
+              onTap: () {
+                Navigator.of(context).pop();
+                ArtistDetailPage.push(context, song.artist);
+              },
+            ),
+          if (onRemoved != null)
+            ListTile(
+              leading: const Icon(Icons.remove_circle_outline_rounded),
+              title: const Text('从列表移除'),
+              onTap: () {
+                Navigator.of(context).pop();
+                onRemoved!();
+              },
+            ),
+          const SizedBox(height: 8),
+        ],
+      ),
+    );
+  }
+}
+
+Future<void> showPlaylistPicker(
+  BuildContext context,
+  WidgetRef ref,
+  Song song,
+) {
+  return showModalBottomSheet<void>(
+    context: context,
+    showDragHandle: true,
+    builder: (sheetContext) => _PlaylistPickerSheet(song: song),
+  );
+}
+
+class _PlaylistPickerSheet extends ConsumerWidget {
+  final Song song;
+
+  const _PlaylistPickerSheet({required this.song});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final playlists = ref.watch(playlistsProvider).asData?.value ?? const [];
+    return SafeArea(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: Text(
+                '添加到歌单',
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+            ),
+          ),
+          ListTile(
+            leading: const Icon(Icons.add_rounded),
+            title: const Text('新建歌单'),
+            onTap: () async {
+              Navigator.of(context).pop();
+              final name = await promptPlaylistName(context);
+              if (name == null || name.trim().isEmpty) return;
+              final db = ref.read(databaseProvider);
+              final id = await db.createPlaylist(name.trim());
+              await db.addToPlaylist(id, song.id);
+            },
+          ),
+          for (final playlist in playlists)
+            ListTile(
+              leading: const Icon(Icons.queue_music_rounded),
+              title: Text(playlist.name),
+              subtitle: Text('${playlist.songCount} 首'),
+              onTap: () async {
+                Navigator.of(context).pop();
+                final db = ref.read(databaseProvider);
+                final added = await db.addToPlaylist(playlist.id, song.id);
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(
+                        added ? '已添加到「${playlist.name}」' : '歌曲已在歌单中',
+                      ),
+                    ),
+                  );
+                }
+              },
+            ),
+          const SizedBox(height: 8),
+        ],
+      ),
+    );
+  }
+}
+
+Future<String?> promptPlaylistName(BuildContext context) {
+  final controller = TextEditingController();
+  return showDialog<String>(
+    context: context,
+    builder: (dialogContext) => AlertDialog(
+      title: const Text('新建歌单'),
+      content: TextField(
+        controller: controller,
+        autofocus: true,
+        decoration: const InputDecoration(hintText: '歌单名称'),
+        onSubmitted: (value) => Navigator.of(dialogContext).pop(value),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(dialogContext).pop(),
+          child: const Text('取消'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.of(dialogContext).pop(controller.text),
+          child: const Text('创建'),
+        ),
+      ],
+    ),
+  );
+}
