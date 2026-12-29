@@ -11,10 +11,13 @@ class FolderSongsPage extends ConsumerWidget {
 
   const FolderSongsPage({super.key, required this.path, required this.name});
 
-  static Future<void> push(BuildContext context, String path, String name) =>
-      context.push(
-        '/folder?path=${Uri.encodeComponent(path)}&name=${Uri.encodeComponent(name)}',
-      );
+  static Future<void> push(
+    BuildContext context,
+    String path,
+    String name,
+  ) => context.push(
+    '/folder?path=${Uri.encodeComponent(path)}&name=${Uri.encodeComponent(name)}',
+  );
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {

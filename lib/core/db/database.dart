@@ -65,10 +65,12 @@ class LyricCaches extends Table {
   Set<Column> get primaryKey => {songPath};
 }
 
-@DriftDatabase(tables: [Songs, Playlists, PlaylistSongs, PlayHistory, LyricCaches])
+@DriftDatabase(
+  tables: [Songs, Playlists, PlaylistSongs, PlayHistory, LyricCaches],
+)
 class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor])
-      : super(executor ?? driftDatabase(name: 'kk_music'));
+    : super(executor ?? driftDatabase(name: 'kk_music'));
 
   @override
   int get schemaVersion => 1;
@@ -79,9 +81,7 @@ class AppDatabase extends _$AppDatabase {
     final query = select(songs)
       ..where(
         (t) =>
-            (favoritesOnly
-                ? t.isFavorite.equals(true)
-                : const Constant(true)) &
+            (favoritesOnly ? t.isFavorite.equals(true) : const Constant(true)) &
             t.isMissing.equals(false),
       )
       ..orderBy([
@@ -94,7 +94,10 @@ class AppDatabase extends _$AppDatabase {
   Stream<List<Song>> watchRecentSongs({int limit = 30}) {
     final query = select(songs)
       ..where((t) => t.lastPlayedAt.isNotNull() & t.isMissing.equals(false))
-      ..orderBy([(t) => OrderingTerm(expression: t.lastPlayedAt, mode: OrderingMode.desc)])
+      ..orderBy([
+        (t) =>
+            OrderingTerm(expression: t.lastPlayedAt, mode: OrderingMode.desc),
+      ])
       ..limit(limit);
     return query.watch();
   }
@@ -121,21 +124,24 @@ class AppDatabase extends _$AppDatabase {
 
   Stream<List<Song>> watchFolderSongs(String folderPath) {
     final query = select(songs)
-      ..where((t) => t.folderPath.equals(folderPath) & t.isMissing.equals(false))
+      ..where(
+        (t) => t.folderPath.equals(folderPath) & t.isMissing.equals(false),
+      )
       ..orderBy([(t) => OrderingTerm(expression: t.title)]);
     return query.watch();
   }
 
   Stream<List<Song>> watchPlaylistSongs(int playlistId) {
-    final query = select(songs).join([
-      innerJoin(
-        playlistSongs,
-        playlistSongs.songId.equalsExp(songs.id),
-        useColumns: false,
-      ),
-    ])
-      ..where(playlistSongs.playlistId.equals(playlistId))
-      ..orderBy([OrderingTerm.asc(playlistSongs.position)]);
+    final query =
+        select(songs).join([
+            innerJoin(
+              playlistSongs,
+              playlistSongs.songId.equalsExp(songs.id),
+              useColumns: false,
+            ),
+          ])
+          ..where(playlistSongs.playlistId.equals(playlistId))
+          ..orderBy([OrderingTerm.asc(playlistSongs.position)]);
     return query.watch().map(
       (rows) => rows.map((row) => row.readTable(songs)).toList(),
     );
@@ -160,7 +166,9 @@ class AppDatabase extends _$AppDatabase {
     final result = <Song>[];
     for (var i = 0; i < list.length; i += 400) {
       final chunk = list.sublist(i, math.min(i + 400, list.length));
-      final rows = await (select(songs)..where((t) => t.path.isIn(chunk))).get();
+      final rows = await (select(
+        songs,
+      )..where((t) => t.path.isIn(chunk))).get();
       result.addAll(rows);
     }
     final byPath = {for (final song in result) song.path: song};
@@ -202,8 +210,9 @@ class AppDatabase extends _$AppDatabase {
   }
 
   Future<void> setFavorite(int songId, bool favorite) async {
-    await (update(songs)..where((t) => t.id.equals(songId)))
-        .write(SongsCompanion(isFavorite: Value(favorite)));
+    await (update(songs)..where((t) => t.id.equals(songId))).write(
+      SongsCompanion(isFavorite: Value(favorite)),
+    );
   }
 
   Future<void> recordPlay(int songId, int positionMs) async {
@@ -225,30 +234,30 @@ class AppDatabase extends _$AppDatabase {
   // ------------------------------------------------------------------ groups
 
   Stream<List<AlbumGroup>> watchAlbums() => customSelect(
-        'SELECT album_id AS albumId, album AS name, album_artist AS albumArtist, '
-        'COUNT(*) AS songCount, COALESCE(SUM(duration_ms), 0) AS totalMs, '
-        'MIN(uri) AS sampleUri, MIN(folder_path) AS sampleFolder '
-        "FROM songs WHERE is_missing = 0 AND album_id != '' "
-        'GROUP BY album_id ORDER BY name COLLATE NOCASE',
-        readsFrom: {songs},
-      ).watch().map((rows) => rows.map(AlbumGroup.fromRow).toList());
+    'SELECT album_id AS albumId, album AS name, album_artist AS albumArtist, '
+    'COUNT(*) AS songCount, COALESCE(SUM(duration_ms), 0) AS totalMs, '
+    'MIN(uri) AS sampleUri, MIN(folder_path) AS sampleFolder '
+    "FROM songs WHERE is_missing = 0 AND album_id != '' "
+    'GROUP BY album_id ORDER BY name COLLATE NOCASE',
+    readsFrom: {songs},
+  ).watch().map((rows) => rows.map(AlbumGroup.fromRow).toList());
 
   Stream<List<ArtistGroup>> watchArtists() => customSelect(
-        'SELECT artist AS name, COUNT(*) AS songCount, '
-        'COALESCE(SUM(duration_ms), 0) AS totalMs, '
-        'COUNT(DISTINCT album_id) AS albumCount, MIN(uri) AS sampleUri '
-        "FROM songs WHERE is_missing = 0 AND artist != '' "
-        'GROUP BY artist ORDER BY name COLLATE NOCASE',
-        readsFrom: {songs},
-      ).watch().map((rows) => rows.map(ArtistGroup.fromRow).toList());
+    'SELECT artist AS name, COUNT(*) AS songCount, '
+    'COALESCE(SUM(duration_ms), 0) AS totalMs, '
+    'COUNT(DISTINCT album_id) AS albumCount, MIN(uri) AS sampleUri '
+    "FROM songs WHERE is_missing = 0 AND artist != '' "
+    'GROUP BY artist ORDER BY name COLLATE NOCASE',
+    readsFrom: {songs},
+  ).watch().map((rows) => rows.map(ArtistGroup.fromRow).toList());
 
   Stream<List<FolderGroup>> watchFolders() => customSelect(
-        'SELECT folder_path AS path, COUNT(*) AS songCount, '
-        'COALESCE(SUM(duration_ms), 0) AS totalMs '
-        "FROM songs WHERE is_missing = 0 AND folder_path != '' "
-        'GROUP BY folder_path ORDER BY path COLLATE NOCASE',
-        readsFrom: {songs},
-      ).watch().map((rows) => rows.map(FolderGroup.fromRow).toList());
+    'SELECT folder_path AS path, COUNT(*) AS songCount, '
+    'COALESCE(SUM(duration_ms), 0) AS totalMs '
+    "FROM songs WHERE is_missing = 0 AND folder_path != '' "
+    'GROUP BY folder_path ORDER BY path COLLATE NOCASE',
+    readsFrom: {songs},
+  ).watch().map((rows) => rows.map(FolderGroup.fromRow).toList());
 
   Stream<int> watchSongCount() {
     final count = songs.id.count();
@@ -261,13 +270,13 @@ class AppDatabase extends _$AppDatabase {
   // ------------------------------------------------------------------ playlists
 
   Stream<List<PlaylistWithCount>> watchPlaylists() => customSelect(
-        'SELECT p.id AS id, p.name AS name, p.cover_key AS coverKey, '
-        'p.created_at AS createdAt, p.updated_at AS updatedAt, '
-        'COUNT(ps.song_id) AS songCount '
-        'FROM playlists p LEFT JOIN playlist_songs ps ON ps.playlist_id = p.id '
-        'GROUP BY p.id ORDER BY p.updated_at DESC',
-        readsFrom: {playlists, playlistSongs},
-      ).watch().map((rows) => rows.map(PlaylistWithCount.fromRow).toList());
+    'SELECT p.id AS id, p.name AS name, p.cover_key AS coverKey, '
+    'p.created_at AS createdAt, p.updated_at AS updatedAt, '
+    'COUNT(ps.song_id) AS songCount '
+    'FROM playlists p LEFT JOIN playlist_songs ps ON ps.playlist_id = p.id '
+    'GROUP BY p.id ORDER BY p.updated_at DESC',
+    readsFrom: {playlists, playlistSongs},
+  ).watch().map((rows) => rows.map(PlaylistWithCount.fromRow).toList());
 
   Future<int> createPlaylist(String name) async {
     final now = DateTime.now().millisecondsSinceEpoch;
@@ -295,9 +304,9 @@ class AppDatabase extends _$AppDatabase {
   }
 
   Future<bool> addToPlaylist(int playlistId, int songId) async {
-    final existing = await (select(playlistSongs)
-          ..where((t) => t.playlistId.equals(playlistId)))
-        .get();
+    final existing = await (select(
+      playlistSongs,
+    )..where((t) => t.playlistId.equals(playlistId))).get();
     if (existing.any((row) => row.songId == songId)) return false;
     final next = existing.isEmpty
         ? 0
@@ -314,30 +323,37 @@ class AppDatabase extends _$AppDatabase {
   }
 
   Future<void> removeFromPlaylist(int playlistId, int songId) async {
-    await (delete(playlistSongs)
-          ..where((t) =>
-              t.playlistId.equals(playlistId) & t.songId.equals(songId)))
+    await (delete(playlistSongs)..where(
+          (t) => t.playlistId.equals(playlistId) & t.songId.equals(songId),
+        ))
         .go();
     await touchPlaylist(playlistId);
   }
 
   Future<void> touchPlaylist(int playlistId) async {
     await (update(playlists)..where((t) => t.id.equals(playlistId))).write(
-      PlaylistsCompanion(updatedAt: Value(DateTime.now().millisecondsSinceEpoch)),
+      PlaylistsCompanion(
+        updatedAt: Value(DateTime.now().millisecondsSinceEpoch),
+      ),
     );
   }
 
   // ------------------------------------------------------------------ lyrics
 
   Future<LyricCacheEntry?> getLyricCache(String songPath) async {
-    final rows = await (select(lyricCaches)
-          ..where((t) => t.songPath.equals(songPath))
-          ..limit(1))
-        .get();
+    final rows =
+        await (select(lyricCaches)
+              ..where((t) => t.songPath.equals(songPath))
+              ..limit(1))
+            .get();
     return rows.isEmpty ? null : rows.first;
   }
 
-  Future<void> putLyricCache(String songPath, String source, String content) async {
+  Future<void> putLyricCache(
+    String songPath,
+    String source,
+    String content,
+  ) async {
     await into(lyricCaches).insertOnConflictUpdate(
       LyricCachesCompanion.insert(
         songPath: songPath,
@@ -369,14 +385,14 @@ class AlbumGroup {
   });
 
   factory AlbumGroup.fromRow(QueryRow row) => AlbumGroup(
-        albumId: row.read<String>('albumId'),
-        name: row.read<String>('name'),
-        albumArtist: row.read<String>('albumArtist'),
-        songCount: row.read<int>('songCount'),
-        totalMs: row.read<int>('totalMs'),
-        sampleUri: row.read<String>('sampleUri'),
-        sampleFolder: row.read<String>('sampleFolder'),
-      );
+    albumId: row.read<String>('albumId'),
+    name: row.read<String>('name'),
+    albumArtist: row.read<String>('albumArtist'),
+    songCount: row.read<int>('songCount'),
+    totalMs: row.read<int>('totalMs'),
+    sampleUri: row.read<String>('sampleUri'),
+    sampleFolder: row.read<String>('sampleFolder'),
+  );
 }
 
 class ArtistGroup {
@@ -395,12 +411,12 @@ class ArtistGroup {
   });
 
   factory ArtistGroup.fromRow(QueryRow row) => ArtistGroup(
-        name: row.read<String>('name'),
-        songCount: row.read<int>('songCount'),
-        totalMs: row.read<int>('totalMs'),
-        albumCount: row.read<int>('albumCount'),
-        sampleUri: row.read<String>('sampleUri'),
-      );
+    name: row.read<String>('name'),
+    songCount: row.read<int>('songCount'),
+    totalMs: row.read<int>('totalMs'),
+    albumCount: row.read<int>('albumCount'),
+    sampleUri: row.read<String>('sampleUri'),
+  );
 }
 
 class FolderGroup {
@@ -415,10 +431,10 @@ class FolderGroup {
   });
 
   factory FolderGroup.fromRow(QueryRow row) => FolderGroup(
-        path: row.read<String>('path'),
-        songCount: row.read<int>('songCount'),
-        totalMs: row.read<int>('totalMs'),
-      );
+    path: row.read<String>('path'),
+    songCount: row.read<int>('songCount'),
+    totalMs: row.read<int>('totalMs'),
+  );
 
   String get name {
     if (path.isEmpty) return '未知文件夹';
@@ -445,13 +461,13 @@ class PlaylistWithCount {
   });
 
   factory PlaylistWithCount.fromRow(QueryRow row) => PlaylistWithCount(
-        id: row.read<int>('id'),
-        name: row.read<String>('name'),
-        coverKey: row.read<String>('coverKey'),
-        createdAt: row.read<int>('createdAt'),
-        updatedAt: row.read<int>('updatedAt'),
-        songCount: row.read<int>('songCount'),
-      );
+    id: row.read<int>('id'),
+    name: row.read<String>('name'),
+    coverKey: row.read<String>('coverKey'),
+    createdAt: row.read<int>('createdAt'),
+    updatedAt: row.read<int>('updatedAt'),
+    songCount: row.read<int>('songCount'),
+  );
 }
 
 extension SongX on Song {
@@ -475,7 +491,8 @@ extension SongX on Song {
     return lower == '<unknown>' || lower == 'unknown' || lower == '未知';
   }
 
-  String get displayTitle => title.trim().isEmpty ? path.split('/').last : title;
+  String get displayTitle =>
+      title.trim().isEmpty ? path.split('/').last : title;
 
   bool get isLocalFile => uri.startsWith('content://');
 }

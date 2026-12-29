@@ -15,7 +15,9 @@ class AppShell extends StatelessWidget {
       bottomNavigationBar: Container(
         decoration: BoxDecoration(
           color: scheme.surface,
-          border: Border(top: BorderSide(color: scheme.outlineVariant, width: 1)),
+          border: Border(
+            top: BorderSide(color: scheme.outlineVariant, width: 1),
+          ),
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,

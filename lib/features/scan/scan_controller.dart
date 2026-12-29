@@ -39,16 +39,15 @@ class ScanState {
     bool clearError = false,
     DateTime? lastScanAt,
     bool? permissionGranted,
-  }) =>
-      ScanState(
-        isScanning: isScanning ?? this.isScanning,
-        discovered: discovered ?? this.discovered,
-        saved: saved ?? this.saved,
-        skipped: skipped ?? this.skipped,
-        error: clearError ? null : (error ?? this.error),
-        lastScanAt: lastScanAt ?? this.lastScanAt,
-        permissionGranted: permissionGranted ?? this.permissionGranted,
-      );
+  }) => ScanState(
+    isScanning: isScanning ?? this.isScanning,
+    discovered: discovered ?? this.discovered,
+    saved: saved ?? this.saved,
+    skipped: skipped ?? this.skipped,
+    error: clearError ? null : (error ?? this.error),
+    lastScanAt: lastScanAt ?? this.lastScanAt,
+    permissionGranted: permissionGranted ?? this.permissionGranted,
+  );
 }
 
 class ScanNotifier extends Notifier<ScanState> {
@@ -67,7 +66,9 @@ class ScanNotifier extends Notifier<ScanState> {
       final granted = await ref.read(mediaStoreProvider).hasPermission();
       final songs = await ref.read(databaseProvider).allSongs();
       state = ScanState(
-        lastScanAt: epoch == null ? null : DateTime.fromMillisecondsSinceEpoch(epoch * 1000),
+        lastScanAt: epoch == null
+            ? null
+            : DateTime.fromMillisecondsSinceEpoch(epoch * 1000),
         permissionGranted: granted,
         saved: songs.where((song) => !song.isMissing).length,
       );
@@ -113,7 +114,13 @@ class ScanNotifier extends Notifier<ScanState> {
 
   Future<void> scan({bool full = false}) async {
     if (state.isScanning) return;
-    state = state.copyWith(isScanning: true, clearError: true, discovered: 0, saved: 0, skipped: 0);
+    state = state.copyWith(
+      isScanning: true,
+      clearError: true,
+      discovered: 0,
+      saved: 0,
+      skipped: 0,
+    );
     try {
       final granted = await ensurePermission();
       if (!granted) {
@@ -183,7 +190,10 @@ class ScanNotifier extends Notifier<ScanState> {
       }
 
       final prefs = await SharedPreferences.getInstance();
-      await prefs.setInt(_lastScanKey, DateTime.now().millisecondsSinceEpoch ~/ 1000);
+      await prefs.setInt(
+        _lastScanKey,
+        DateTime.now().millisecondsSinceEpoch ~/ 1000,
+      );
 
       state = state.copyWith(
         isScanning: false,
@@ -242,9 +252,7 @@ class ScanNotifier extends Notifier<ScanState> {
     return SongsCompanion.insert(
       path: song.path,
       uri: song.uri,
-      title: song.title.trim().isEmpty
-          ? song.path.split('/').last
-          : song.title,
+      title: song.title.trim().isEmpty ? song.path.split('/').last : song.title,
       artist: Value(song.artist),
       album: Value(song.album),
       albumId: Value(song.albumId),
@@ -275,4 +283,6 @@ class ScanNotifier extends Notifier<ScanState> {
   }
 }
 
-final scanProvider = NotifierProvider<ScanNotifier, ScanState>(ScanNotifier.new);
+final scanProvider = NotifierProvider<ScanNotifier, ScanState>(
+  ScanNotifier.new,
+);

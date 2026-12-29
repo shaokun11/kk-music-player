@@ -40,7 +40,9 @@ class SettingsPage extends ConsumerWidget {
                   value: settings.autoScanOnStart,
                   onChanged: (value) => ref
                       .read(settingsProvider.notifier)
-                      .mutate((current) => current.copyWith(autoScanOnStart: value)),
+                      .mutate(
+                        (current) => current.copyWith(autoScanOnStart: value),
+                      ),
                 ),
                 const Divider(height: 1, indent: 56),
                 ListTile(
@@ -86,8 +88,10 @@ class SettingsPage extends ConsumerWidget {
                   value: settings.pauseOnHeadsetDisconnect,
                   onChanged: (value) => ref
                       .read(settingsProvider.notifier)
-                      .mutate((current) =>
-                          current.copyWith(pauseOnHeadsetDisconnect: value)),
+                      .mutate(
+                        (current) =>
+                            current.copyWith(pauseOnHeadsetDisconnect: value),
+                      ),
                 ),
                 ListTile(
                   leading: const Icon(Icons.graphic_eq_rounded),
@@ -117,7 +121,9 @@ class SettingsPage extends ConsumerWidget {
                   value: settings.onlineLyrics,
                   onChanged: (value) => ref
                       .read(settingsProvider.notifier)
-                      .mutate((current) => current.copyWith(onlineLyrics: value)),
+                      .mutate(
+                        (current) => current.copyWith(onlineLyrics: value),
+                      ),
                 ),
                 const Divider(height: 1, indent: 56),
                 SwitchListTile(
@@ -127,8 +133,9 @@ class SettingsPage extends ConsumerWidget {
                   value: settings.showTranslation,
                   onChanged: (value) => ref
                       .read(settingsProvider.notifier)
-                      .mutate((current) =>
-                          current.copyWith(showTranslation: value)),
+                      .mutate(
+                        (current) => current.copyWith(showTranslation: value),
+                      ),
                 ),
                 const Divider(height: 1, indent: 56),
                 ListTile(
@@ -142,8 +149,9 @@ class SettingsPage extends ConsumerWidget {
                     label: '${(settings.lyricFontScale * 100).round()}%',
                     onChanged: (value) => ref
                         .read(settingsProvider.notifier)
-                        .mutate((current) =>
-                            current.copyWith(lyricFontScale: value)),
+                        .mutate(
+                          (current) => current.copyWith(lyricFontScale: value),
+                        ),
                   ),
                 ),
               ],

@@ -14,11 +14,11 @@ enum SongSort { title, artist, duration, recent }
 
 extension on SongSort {
   String get label => switch (this) {
-        SongSort.title => '标题',
-        SongSort.artist => '歌手',
-        SongSort.duration => '时长',
-        SongSort.recent => '最近播放',
-      };
+    SongSort.title => '标题',
+    SongSort.artist => '歌手',
+    SongSort.duration => '时长',
+    SongSort.recent => '最近播放',
+  };
 }
 
 class SongsTab extends ConsumerStatefulWidget {
@@ -37,23 +37,25 @@ class _SongsTabState extends ConsumerState<SongsTab> {
       case SongSort.title:
         list.sort(
           (a, b) => a.displayTitle.toLowerCase().compareTo(
-                b.displayTitle.toLowerCase(),
-              ),
+            b.displayTitle.toLowerCase(),
+          ),
         );
       case SongSort.artist:
         list.sort((a, b) {
-          final byArtist = a.displayArtist
-              .toLowerCase()
-              .compareTo(b.displayArtist.toLowerCase());
+          final byArtist = a.displayArtist.toLowerCase().compareTo(
+            b.displayArtist.toLowerCase(),
+          );
           if (byArtist != 0) return byArtist;
           return a.displayTitle.toLowerCase().compareTo(
-                b.displayTitle.toLowerCase(),
-              );
+            b.displayTitle.toLowerCase(),
+          );
         });
       case SongSort.duration:
         list.sort((a, b) => b.durationMs.compareTo(a.durationMs));
       case SongSort.recent:
-        list.sort((a, b) => (b.lastPlayedAt ?? 0).compareTo(a.lastPlayedAt ?? 0));
+        list.sort(
+          (a, b) => (b.lastPlayedAt ?? 0).compareTo(a.lastPlayedAt ?? 0),
+        );
     }
     return list;
   }
@@ -113,9 +115,9 @@ class _SongsTabState extends ConsumerState<SongsTab> {
                     Text(
                       formatDuration(song.duration),
                       style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                            color: scheme.onSurfaceVariant,
-                            fontFeatures: const [FontFeature.tabularFigures()],
-                          ),
+                        color: scheme.onSurfaceVariant,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
                     ),
                   ],
                 ),
@@ -148,7 +150,12 @@ class _LibrarySummary extends ConsumerWidget {
     final totalMs = songs.fold<int>(0, (sum, song) => sum + song.durationMs);
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(AppSpacing.page, 16, AppSpacing.page, 12),
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.page,
+        16,
+        AppSpacing.page,
+        12,
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -174,7 +181,9 @@ class _LibrarySummary extends ConsumerWidget {
                       Text(
                         formatTotalDuration(Duration(milliseconds: totalMs)),
                         style: textTheme.bodySmall?.copyWith(
-                          color: scheme.onPrimaryContainer.withValues(alpha: 0.75),
+                          color: scheme.onPrimaryContainer.withValues(
+                            alpha: 0.75,
+                          ),
                         ),
                       ),
                       if (scan.isScanning) ...[
@@ -183,8 +192,8 @@ class _LibrarySummary extends ConsumerWidget {
                           borderRadius: BorderRadius.circular(4),
                           child: LinearProgressIndicator(
                             minHeight: 4,
-                            backgroundColor:
-                                scheme.onPrimaryContainer.withValues(alpha: 0.15),
+                            backgroundColor: scheme.onPrimaryContainer
+                                .withValues(alpha: 0.15),
                             valueColor: AlwaysStoppedAnimation<Color>(
                               scheme.onPrimaryContainer,
                             ),

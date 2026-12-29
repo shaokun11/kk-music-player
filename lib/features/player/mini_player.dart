@@ -76,7 +76,8 @@ class MiniPlayer extends ConsumerWidget {
                           ? Icons.pause_rounded
                           : Icons.play_arrow_rounded,
                     ),
-                    onPressed: () => ref.read(playerProvider.notifier).togglePlay(),
+                    onPressed: () =>
+                        ref.read(playerProvider.notifier).togglePlay(),
                   ),
                   IconButton(
                     tooltip: '下一首',

@@ -16,10 +16,9 @@ class AlbumDetailPage extends ConsumerWidget {
     BuildContext context,
     String albumId,
     String name,
-  ) =>
-      context.push(
-        '/album?albumId=${Uri.encodeComponent(albumId)}&name=${Uri.encodeComponent(name)}',
-      );
+  ) => context.push(
+    '/album?albumId=${Uri.encodeComponent(albumId)}&name=${Uri.encodeComponent(name)}',
+  );
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -32,7 +31,9 @@ class AlbumDetailPage extends ConsumerWidget {
         break;
       }
     }
-    final artworkUri = (songs != null && songs.isNotEmpty) ? songs.first.uri : '';
+    final artworkUri = (songs != null && songs.isNotEmpty)
+        ? songs.first.uri
+        : '';
     return Scaffold(
       appBar: AppBar(title: Text(name)),
       body: SongListBody(

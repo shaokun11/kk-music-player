@@ -32,9 +32,7 @@ class _PlayerPageState extends ConsumerState<PlayerPage> {
     final player = ref.watch(playerProvider);
     final current = player.current;
     if (current == null) {
-      return const Scaffold(
-        body: Center(child: Text('还没有播放的歌曲')),
-      );
+      return const Scaffold(body: Center(child: Text('还没有播放的歌曲')));
     }
 
     return Scaffold(
@@ -140,53 +138,53 @@ class _CoverPane extends StatelessWidget {
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-              GestureDetector(
-                onTap: () => _playPause(context),
-                child: AnimatedScale(
-                  scale: playing ? 1 : 0.94,
-                  duration: const Duration(milliseconds: 220),
-                  curve: Curves.easeOutCubic,
-                  child: Container(
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(28),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.18),
-                          blurRadius: 40,
-                          offset: const Offset(0, 20),
-                        ),
-                      ],
-                    ),
-                    child: ArtworkView(
-                      artworkKey: song.albumId,
-                      uri: song.uri,
-                      size: size,
-                      radius: 28,
+                GestureDetector(
+                  onTap: () => _playPause(context),
+                  child: AnimatedScale(
+                    scale: playing ? 1 : 0.94,
+                    duration: const Duration(milliseconds: 220),
+                    curve: Curves.easeOutCubic,
+                    child: Container(
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(28),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: 0.18),
+                            blurRadius: 40,
+                            offset: const Offset(0, 20),
+                          ),
+                        ],
+                      ),
+                      child: ArtworkView(
+                        artworkKey: song.albumId,
+                        uri: song.uri,
+                        size: size,
+                        radius: 28,
+                      ),
                     ),
                   ),
                 ),
-              ),
-              const SizedBox(height: 30),
-              Text(
-                song.displayTitle,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                textAlign: TextAlign.center,
-                style: textTheme.headlineSmall?.copyWith(
-                  fontWeight: FontWeight.w700,
+                const SizedBox(height: 30),
+                Text(
+                  song.displayTitle,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                  style: textTheme.headlineSmall?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                [song.displayArtist, song.displayAlbum].join(' · '),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                textAlign: TextAlign.center,
-                style: textTheme.bodyMedium?.copyWith(
-                  color: scheme.onSurfaceVariant,
+                const SizedBox(height: 8),
+                Text(
+                  [song.displayArtist, song.displayAlbum].join(' · '),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                  style: textTheme.bodyMedium?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
                 ),
-              ),
-            ],
+              ],
             ),
           ),
         );
@@ -248,7 +246,8 @@ class _LyricsPane extends ConsumerWidget {
             ),
           );
         }
-        final settings = ref.watch(settingsProvider).value ?? const AppSettings();
+        final settings =
+            ref.watch(settingsProvider).value ?? const AppSettings();
         return LyricsView(
           lyrics: lyrics,
           fontScale: settings.lyricFontScale,
@@ -309,7 +308,9 @@ class _ControlsState extends ConsumerState<_Controls> {
     final progress = _dragging ?? player.progress;
     final position = _dragging == null
         ? player.position
-        : Duration(milliseconds: (_dragging! * duration.inMilliseconds).round());
+        : Duration(
+            milliseconds: (_dragging! * duration.inMilliseconds).round(),
+          );
 
     final timeStyle = textTheme.labelMedium?.copyWith(
       color: scheme.onSurfaceVariant,
@@ -332,7 +333,9 @@ class _ControlsState extends ConsumerState<_Controls> {
                   onChangeEnd: duration.inMilliseconds <= 0
                       ? null
                       : (value) {
-                          ref.read(playerProvider.notifier).seek(
+                          ref
+                              .read(playerProvider.notifier)
+                              .seek(
                                 Duration(
                                   milliseconds:
                                       (value * duration.inMilliseconds).round(),
@@ -351,7 +354,9 @@ class _ControlsState extends ConsumerState<_Controls> {
               IconButton(
                 tooltip: '随机播放',
                 iconSize: 22,
-                color: player.shuffle ? scheme.primary : scheme.onSurfaceVariant,
+                color: player.shuffle
+                    ? scheme.primary
+                    : scheme.onSurfaceVariant,
                 icon: Icon(
                   player.shuffle
                       ? Icons.shuffle_on_rounded
@@ -437,7 +442,9 @@ class _PlayButton extends StatelessWidget {
                     height: 26,
                     child: CircularProgressIndicator(
                       strokeWidth: 2.4,
-                      valueColor: AlwaysStoppedAnimation<Color>(scheme.onPrimary),
+                      valueColor: AlwaysStoppedAnimation<Color>(
+                        scheme.onPrimary,
+                      ),
                     ),
                   )
                 : Icon(

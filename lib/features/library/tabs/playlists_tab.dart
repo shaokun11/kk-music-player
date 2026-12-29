@@ -49,9 +49,7 @@ class PlaylistsTab extends ConsumerWidget {
             subtitle: '把喜欢的歌放进歌单，随时循环播放',
           )
         else
-          ...playlists.map(
-            (playlist) => _PlaylistTile(playlist: playlist),
-          ),
+          ...playlists.map((playlist) => _PlaylistTile(playlist: playlist)),
       ],
     );
   }

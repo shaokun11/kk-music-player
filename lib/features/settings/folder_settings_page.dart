@@ -31,7 +31,9 @@ class FolderSettingsPage extends ConsumerWidget {
           const SizedBox(height: 4),
           Text(
             '添加系统媒体库之外的目录。通过系统文件选择器授权，不需要「所有文件访问权限」。',
-            style: textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+            style: textTheme.bodySmall?.copyWith(
+              color: scheme.onSurfaceVariant,
+            ),
           ),
           const SizedBox(height: 10),
           if (settings.customFolders.isEmpty)
@@ -84,7 +86,9 @@ class FolderSettingsPage extends ConsumerWidget {
           const SizedBox(height: 4),
           Text(
             '勾选后，扫描时会跳过整个目录（含子目录）。',
-            style: textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+            style: textTheme.bodySmall?.copyWith(
+              color: scheme.onSurfaceVariant,
+            ),
           ),
           const SizedBox(height: 10),
           if (folders.isEmpty)
@@ -150,9 +154,8 @@ class FolderSettingsPage extends ConsumerWidget {
     final folders = List<String>.from(settings.customFolders);
     if (folders.contains(uri)) {
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('这个文件夹已经添加过了')),
-        );
+        ScaffoldMessenger.of(context)
+            .showSnackBar(const SnackBar(content: Text('这个文件夹已经添加过了')));
       }
       return;
     }
@@ -176,9 +179,8 @@ class FolderSettingsPage extends ConsumerWidget {
         .read(settingsProvider.notifier)
         .mutate((current) => current.copyWith(customFolders: folders));
     if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('已移除自定义文件夹，重新扫描后生效')),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('已移除自定义文件夹，重新扫描后生效')));
     }
   }
 

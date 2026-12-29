@@ -17,7 +17,8 @@ Future<void> showSongActions(
   return showModalBottomSheet<void>(
     context: context,
     showDragHandle: true,
-    builder: (sheetContext) => _SongActionsSheet(song: song, onRemoved: onRemoved),
+    builder: (sheetContext) =>
+        _SongActionsSheet(song: song, onRemoved: onRemoved),
   );
 }
 
@@ -39,7 +40,11 @@ class _SongActionsSheet extends ConsumerWidget {
             padding: const EdgeInsets.fromLTRB(24, 0, 24, 12),
             child: Row(
               children: [
-                InlineArtwork(artworkKey: song.albumId, uri: song.uri, size: 44),
+                InlineArtwork(
+                  artworkKey: song.albumId,
+                  uri: song.uri,
+                  size: 44,
+                ),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(

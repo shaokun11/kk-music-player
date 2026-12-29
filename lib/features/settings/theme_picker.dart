@@ -16,10 +16,7 @@ Future<void> openThemePicker(BuildContext context, WidgetRef ref) async {
             padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
             child: Align(
               alignment: Alignment.centerLeft,
-              child: Text(
-                '外观',
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
+              child: Text('外观', style: Theme.of(context).textTheme.titleMedium),
             ),
           ),
           for (final mode in AppThemeMode.values)

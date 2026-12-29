@@ -1,4 +1,3 @@
-
 import 'package:flutter/services.dart';
 
 class ScannedSong {
@@ -41,24 +40,24 @@ class ScannedSong {
   });
 
   factory ScannedSong.fromMap(Map<Object?, Object?> map) => ScannedSong(
-        id: (map['id'] as num?)?.toInt() ?? 0,
-        path: map['path'] as String? ?? '',
-        uri: map['uri'] as String? ?? '',
-        title: map['title'] as String? ?? '',
-        artist: map['artist'] as String? ?? '',
-        album: map['album'] as String? ?? '',
-        albumId: map['albumId'] as String? ?? '',
-        albumArtist: map['albumArtist'] as String? ?? '',
-        track: (map['track'] as num?)?.toInt() ?? 0,
-        year: (map['year'] as num?)?.toInt() ?? 0,
-        durationMs: (map['durationMs'] as num?)?.toInt() ?? 0,
-        sizeBytes: (map['sizeBytes'] as num?)?.toInt() ?? 0,
-        mimeType: map['mimeType'] as String? ?? '',
-        dateModified: (map['dateModified'] as num?)?.toInt() ?? 0,
-        dateAdded: (map['dateAdded'] as num?)?.toInt() ?? 0,
-        folderPath: map['folderPath'] as String? ?? '',
-        source: map['source'] as String? ?? 'mediastore',
-      );
+    id: (map['id'] as num?)?.toInt() ?? 0,
+    path: map['path'] as String? ?? '',
+    uri: map['uri'] as String? ?? '',
+    title: map['title'] as String? ?? '',
+    artist: map['artist'] as String? ?? '',
+    album: map['album'] as String? ?? '',
+    albumId: map['albumId'] as String? ?? '',
+    albumArtist: map['albumArtist'] as String? ?? '',
+    track: (map['track'] as num?)?.toInt() ?? 0,
+    year: (map['year'] as num?)?.toInt() ?? 0,
+    durationMs: (map['durationMs'] as num?)?.toInt() ?? 0,
+    sizeBytes: (map['sizeBytes'] as num?)?.toInt() ?? 0,
+    mimeType: map['mimeType'] as String? ?? '',
+    dateModified: (map['dateModified'] as num?)?.toInt() ?? 0,
+    dateAdded: (map['dateAdded'] as num?)?.toInt() ?? 0,
+    folderPath: map['folderPath'] as String? ?? '',
+    source: map['source'] as String? ?? 'mediastore',
+  );
 }
 
 class MediaStoreApi {

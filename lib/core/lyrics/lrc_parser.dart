@@ -23,7 +23,8 @@ class LyricLine {
     this.words = const [],
   });
 
-  bool get isEmpty => text.trim().isEmpty && (translation?.trim().isEmpty ?? true);
+  bool get isEmpty =>
+      text.trim().isEmpty && (translation?.trim().isEmpty ?? true);
 }
 
 class ParsedLyrics {
@@ -64,7 +65,10 @@ class ParsedLyrics {
 }
 
 final _timeTag = RegExp(r'\[(\d{1,3}):(\d{1,2})(?:[.:](\d{1,3}))?\]');
-final _metaTag = RegExp(r'\[(ti|ar|al|by|offset|re|ve):([^\]]*)\]', caseSensitive: false);
+final _metaTag = RegExp(
+  r'\[(ti|ar|al|by|offset|re|ve):([^\]]*)\]',
+  caseSensitive: false,
+);
 final _wordTag = RegExp(r'<(\d{1,3}):(\d{1,2})(?:[.:](\d{1,3}))?>');
 
 ParsedLyrics parseLrc(String raw, {String source = 'file'}) {
@@ -127,7 +131,9 @@ ParsedLyrics parseLrc(String raw, {String source = 'file'}) {
     for (final rawLine in raw.split(RegExp(r'\r\n|\r|\n'))) {
       final text = rawLine.trim();
       if (text.isEmpty) continue;
-      if (_metaTag.hasMatch(text) && _timeTag.allMatches(text).isEmpty) continue;
+      if (_metaTag.hasMatch(text) && _timeTag.allMatches(text).isEmpty) {
+        continue;
+      }
       plain.add(LyricLine(time: Duration.zero, text: text));
     }
     return ParsedLyrics(
@@ -163,7 +169,9 @@ ParsedLyrics parseLrc(String raw, {String source = 'file'}) {
       }
       continue;
     }
-    lines.add(LyricLine(time: entry.time, text: entry.text, words: entry.words));
+    lines.add(
+      LyricLine(time: entry.time, text: entry.text, words: entry.words),
+    );
   }
 
   final cleaned = lines.where((line) => !line.isEmpty).toList();
@@ -201,7 +209,11 @@ List<WordTiming> _parseWords(String text) {
     }
     words.add(
       WordTiming(
-        time: Duration(minutes: minutes, seconds: seconds, milliseconds: millis),
+        time: Duration(
+          minutes: minutes,
+          seconds: seconds,
+          milliseconds: millis,
+        ),
         text: wordText,
       ),
     );
@@ -220,7 +232,10 @@ class _RawLine {
 /// 歌词字节解码：UTF-8(BOM) → UTF-16LE/BE → GB18030 回退。
 String decodeLyricBytes(Uint8List bytes) {
   if (bytes.isEmpty) return '';
-  if (bytes.length >= 3 && bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF) {
+  if (bytes.length >= 3 &&
+      bytes[0] == 0xEF &&
+      bytes[1] == 0xBB &&
+      bytes[2] == 0xBF) {
     return utf8.decode(bytes.sublist(3), allowMalformed: true);
   }
   if (bytes.length >= 2 && bytes[0] == 0xFF && bytes[1] == 0xFE) {
@@ -260,7 +275,10 @@ String? extractEmbeddedLyrics(Uint8List bytes) {
   if (bytes[0] == 0x49 && bytes[1] == 0x44 && bytes[2] == 0x33) {
     return _extractId3Lyrics(bytes);
   }
-  if (bytes[0] == 0x66 && bytes[1] == 0x4C && bytes[2] == 0x61 && bytes[3] == 0x43) {
+  if (bytes[0] == 0x66 &&
+      bytes[1] == 0x4C &&
+      bytes[2] == 0x61 &&
+      bytes[3] == 0x43) {
     return _extractFlacLyrics(bytes);
   }
   return null;
@@ -287,7 +305,8 @@ String? _extractId3Lyrics(Uint8List bytes) {
     if (version == 4) {
       frameSize = _syncsafe(bytes, offset + 4);
     } else {
-      frameSize = (bytes[offset + 4] << 24) |
+      frameSize =
+          (bytes[offset + 4] << 24) |
           (bytes[offset + 5] << 16) |
           (bytes[offset + 6] << 8) |
           bytes[offset + 7];
@@ -314,7 +333,8 @@ String? _parseTxxx(Uint8List data) {
   final isWide = encoding == 1 || encoding == 2;
   var index = 1;
   if (isWide) {
-    while (index + 1 < data.length && !(data[index] == 0 && data[index + 1] == 0)) {
+    while (index + 1 < data.length &&
+        !(data[index] == 0 && data[index + 1] == 0)) {
       index += 2;
     }
     index += 2;
@@ -337,7 +357,8 @@ String? _parseUslt(Uint8List data) {
   final encoding = data[0];
   var index = 4; // 1 byte encoding + 3 bytes language
   if (encoding == 1 || encoding == 2) {
-    while (index + 1 < data.length && !(data[index] == 0 && data[index + 1] == 0)) {
+    while (index + 1 < data.length &&
+        !(data[index] == 0 && data[index + 1] == 0)) {
       index += 2;
     }
     index += 2;
@@ -381,7 +402,8 @@ String? _extractFlacLyrics(Uint8List bytes) {
     final header = bytes[offset];
     final isLast = (header & 0x80) != 0;
     final blockType = header & 0x7F;
-    final length = (bytes[offset + 1] << 16) |
+    final length =
+        (bytes[offset + 1] << 16) |
         (bytes[offset + 2] << 8) |
         bytes[offset + 3];
     offset += 4;
@@ -408,7 +430,10 @@ String? _parseVorbisComments(Uint8List data) {
     final length = _readInt32LE(data, offset);
     offset += 4;
     if (length < 0 || offset + length > data.length) break;
-    final entry = utf8.decode(data.sublist(offset, offset + length), allowMalformed: true);
+    final entry = utf8.decode(
+      data.sublist(offset, offset + length),
+      allowMalformed: true,
+    );
     offset += length;
     final separator = entry.indexOf('=');
     if (separator <= 0) continue;

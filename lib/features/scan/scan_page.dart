@@ -37,8 +37,10 @@ class ScanPage extends ConsumerWidget {
               children: [
                 Row(
                   children: [
-                    Icon(Icons.manage_search_rounded,
-                        color: scheme.onPrimaryContainer),
+                    Icon(
+                      Icons.manage_search_rounded,
+                      color: scheme.onPrimaryContainer,
+                    ),
                     const SizedBox(width: 10),
                     Text(
                       scan.isScanning ? '正在扫描' : '曲库状态',
@@ -54,8 +56,9 @@ class ScanPage extends ConsumerWidget {
                     borderRadius: BorderRadius.circular(4),
                     child: LinearProgressIndicator(
                       minHeight: 6,
-                      backgroundColor:
-                          scheme.onPrimaryContainer.withValues(alpha: 0.15),
+                      backgroundColor: scheme.onPrimaryContainer.withValues(
+                        alpha: 0.15,
+                      ),
                       valueColor: AlwaysStoppedAnimation<Color>(
                         scheme.onPrimaryContainer,
                       ),
@@ -89,9 +92,7 @@ class ScanPage extends ConsumerWidget {
                   const SizedBox(height: 10),
                   Text(
                     scan.error!,
-                    style: textTheme.bodySmall?.copyWith(
-                      color: scheme.error,
-                    ),
+                    style: textTheme.bodySmall?.copyWith(color: scheme.error),
                   ),
                 ],
               ],
@@ -164,8 +165,9 @@ class ScanPage extends ConsumerWidget {
                   value: settings.autoScanOnStart,
                   onChanged: (value) => ref
                       .read(settingsProvider.notifier)
-                      .mutate((current) =>
-                          current.copyWith(autoScanOnStart: value)),
+                      .mutate(
+                        (current) => current.copyWith(autoScanOnStart: value),
+                      ),
                 ),
               ],
             ),
@@ -201,7 +203,10 @@ class ScanPage extends ConsumerWidget {
               padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
               child: Align(
                 alignment: Alignment.centerLeft,
-                child: Text('最短时长', style: Theme.of(context).textTheme.titleMedium),
+                child: Text(
+                  '最短时长',
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
               ),
             ),
             for (final option in options)
@@ -214,7 +219,9 @@ class ScanPage extends ConsumerWidget {
                       )
                     : null,
                 onTap: () {
-                  ref.read(settingsProvider.notifier).mutate(
+                  ref
+                      .read(settingsProvider.notifier)
+                      .mutate(
                         (current) =>
                             current.copyWith(minDurationSeconds: option),
                       );

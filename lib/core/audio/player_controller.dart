@@ -68,18 +68,17 @@ class PlayerState {
     RepeatMode? repeatMode,
     bool? shuffle,
     bool? isLoading,
-  }) =>
-      PlayerState(
-        queue: queue ?? this.queue,
-        index: index ?? this.index,
-        current: current ?? this.current,
-        isPlaying: isPlaying ?? this.isPlaying,
-        position: position ?? this.position,
-        duration: duration ?? this.duration,
-        repeatMode: repeatMode ?? this.repeatMode,
-        shuffle: shuffle ?? this.shuffle,
-        isLoading: isLoading ?? this.isLoading,
-      );
+  }) => PlayerState(
+    queue: queue ?? this.queue,
+    index: index ?? this.index,
+    current: current ?? this.current,
+    isPlaying: isPlaying ?? this.isPlaying,
+    position: position ?? this.position,
+    duration: duration ?? this.duration,
+    repeatMode: repeatMode ?? this.repeatMode,
+    shuffle: shuffle ?? this.shuffle,
+    isLoading: isLoading ?? this.isLoading,
+  );
 }
 
 class PlayerNotifier extends Notifier<PlayerState> {
@@ -156,7 +155,8 @@ class PlayerNotifier extends Notifier<PlayerState> {
     );
     _subscriptions.add(
       player.processingStateStream.listen((processing) {
-        final loading = processing == ProcessingState.loading ||
+        final loading =
+            processing == ProcessingState.loading ||
             processing == ProcessingState.buffering;
         if (loading == state.isLoading) return;
         state = state.copyWith(isLoading: loading, isPlaying: state.isPlaying);
@@ -165,10 +165,10 @@ class PlayerNotifier extends Notifier<PlayerState> {
   }
 
   LoopMode _loopModeOf(RepeatMode mode) => switch (mode) {
-        RepeatMode.off => LoopMode.off,
-        RepeatMode.all => LoopMode.all,
-        RepeatMode.one => LoopMode.one,
-      };
+    RepeatMode.off => LoopMode.off,
+    RepeatMode.all => LoopMode.all,
+    RepeatMode.one => LoopMode.one,
+  };
 
   Future<void> playAll(List<Song> songs, {int index = 0}) async {
     if (songs.isEmpty) return;
@@ -232,7 +232,10 @@ class PlayerNotifier extends Notifier<PlayerState> {
     }
     if (state.index <= 0) {
       if (state.repeatMode == RepeatMode.all) {
-        await _handler.player.seek(Duration.zero, index: state.queue.length - 1);
+        await _handler.player.seek(
+          Duration.zero,
+          index: state.queue.length - 1,
+        );
       } else {
         await _handler.seek(Duration.zero);
       }
@@ -256,7 +259,9 @@ class PlayerNotifier extends Notifier<PlayerState> {
       _originalOrder = List.of(state.queue);
       next = shuffleKeepingCurrent(state.queue, current, math.Random());
     } else {
-      next = _originalOrder.isEmpty ? List.of(state.queue) : List.of(_originalOrder);
+      next = _originalOrder.isEmpty
+          ? List.of(state.queue)
+          : List.of(_originalOrder);
     }
     var nextIndex = current == null
         ? 0
@@ -382,12 +387,15 @@ class PlayerNotifier extends Notifier<PlayerState> {
       final raw = prefs.getString('kk_player_state');
       if (raw == null || raw.isEmpty) return;
       final data = jsonDecode(raw) as Map<String, dynamic>;
-      final paths = (data['paths'] as List<dynamic>?)?.cast<String>() ?? const [];
+      final paths =
+          (data['paths'] as List<dynamic>?)?.cast<String>() ?? const [];
       if (paths.isEmpty) return;
       final songs = await _db.songsByPaths(paths);
       if (songs.isEmpty) return;
-      final index = ((data['index'] as num?)?.toInt() ?? 0)
-          .clamp(0, songs.length - 1);
+      final index = ((data['index'] as num?)?.toInt() ?? 0).clamp(
+        0,
+        songs.length - 1,
+      );
       final position = Duration(
         milliseconds: (data['positionMs'] as num?)?.toInt() ?? 0,
       );

@@ -31,7 +31,8 @@ class SongTile extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final scheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
-    final effectiveTrailing = trailing ??
+    final effectiveTrailing =
+        trailing ??
         (showDuration
             ? Text(
                 formatDuration(song.duration),
@@ -43,13 +44,19 @@ class SongTile extends ConsumerWidget {
             : null);
 
     return Material(
-      color: selected ? scheme.primaryContainer.withValues(alpha: 0.5) : Colors.transparent,
+      color: selected
+          ? scheme.primaryContainer.withValues(alpha: 0.5)
+          : Colors.transparent,
       child: InkWell(
         onTap: onTap,
         onLongPress: onLongPress,
         child: Padding(
-          padding: contentPadding ??
-              const EdgeInsets.symmetric(horizontal: AppSpacing.page, vertical: 8),
+          padding:
+              contentPadding ??
+              const EdgeInsets.symmetric(
+                horizontal: AppSpacing.page,
+                vertical: 8,
+              ),
           child: Row(
             children: [
               if (showArtwork) ...[

@@ -7,13 +7,12 @@ import 'package:kk_music/core/widgets/artwork.dart';
 class QueueSheet extends ConsumerWidget {
   const QueueSheet({super.key});
 
-  static Future<void> show(BuildContext context) =>
-      showModalBottomSheet<void>(
-        context: context,
-        isScrollControlled: true,
-        showDragHandle: true,
-        builder: (_) => const QueueSheet(),
-      );
+  static Future<void> show(BuildContext context) => showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    showDragHandle: true,
+    builder: (_) => const QueueSheet(),
+  );
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -68,8 +67,10 @@ class QueueSheet extends ConsumerWidget {
                   final song = player.queue[index];
                   final active = index == player.index;
                   return ListTile(
-                    contentPadding:
-                        const EdgeInsets.symmetric(horizontal: 24, vertical: 2),
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 24,
+                      vertical: 2,
+                    ),
                     leading: InlineArtwork(
                       artworkKey: song.albumId,
                       uri: song.uri,
@@ -90,7 +91,10 @@ class QueueSheet extends ConsumerWidget {
                       overflow: TextOverflow.ellipsis,
                     ),
                     trailing: IconButton(
-                      icon: const Icon(Icons.remove_circle_outline_rounded, size: 20),
+                      icon: const Icon(
+                        Icons.remove_circle_outline_rounded,
+                        size: 20,
+                      ),
                       onPressed: () =>
                           ref.read(playerProvider.notifier).removeAt(index),
                     ),

@@ -28,9 +28,8 @@ final settingsRepositoryProvider = Provider<SettingsRepository>(
 
 class SettingsNotifier extends AsyncNotifier<AppSettings> {
   @override
-  Future<AppSettings> build() => Future.value(
-        ref.watch(settingsRepositoryProvider).load(),
-      );
+  Future<AppSettings> build() =>
+      Future.value(ref.watch(settingsRepositoryProvider).load());
 
   Future<void> mutate(AppSettings Function(AppSettings) mutate) async {
     final current = state.value ?? const AppSettings();
@@ -40,8 +39,9 @@ class SettingsNotifier extends AsyncNotifier<AppSettings> {
   }
 }
 
-final settingsProvider =
-    AsyncNotifierProvider<SettingsNotifier, AppSettings>(SettingsNotifier.new);
+final settingsProvider = AsyncNotifierProvider<SettingsNotifier, AppSettings>(
+  SettingsNotifier.new,
+);
 
 final mediaStoreProvider = Provider<MediaStoreApi>((ref) => MediaStoreApi());
 
@@ -93,10 +93,8 @@ final artworkCacheProvider = Provider<ArtworkCache>(
 );
 
 /// key = 去重键（通常是 albumId），uri = 用于读取内嵌封面的音频地址
-final artworkProvider =
-    FutureProvider.autoDispose.family<Uint8List?, (String, String)>(
-  (ref, args) {
-    final (key, uri) = args;
-    return ref.watch(artworkCacheProvider).get(key, uri);
-  },
-);
+final artworkProvider = FutureProvider.autoDispose
+    .family<Uint8List?, (String, String)>((ref, args) {
+      final (key, uri) = args;
+      return ref.watch(artworkCacheProvider).get(key, uri);
+    });

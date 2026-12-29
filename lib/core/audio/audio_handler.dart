@@ -29,24 +29,21 @@ class KkAudioHandler extends BaseAudioHandler with SeekHandler {
     final index = initialIndex.clamp(0, songs.length - 1);
     final sources = <AudioSource>[
       for (final song in songs)
-        AudioSource.uri(
-          Uri.parse(song.uri),
-          tag: _mediaItemOf(song),
-        ),
+        AudioSource.uri(Uri.parse(song.uri), tag: _mediaItemOf(song)),
     ];
     await player.setAudioSources(sources, initialIndex: index);
     _pushMediaItem(songs[index]);
   }
 
   MediaItem _mediaItemOf(Song song) => MediaItem(
-        id: song.path,
-        title: song.displayTitle,
-        artist: song.displayArtist,
-        album: song.displayAlbum,
-        duration: song.durationMs > 0
-            ? Duration(milliseconds: song.durationMs)
-            : null,
-      );
+    id: song.path,
+    title: song.displayTitle,
+    artist: song.displayArtist,
+    album: song.displayAlbum,
+    duration: song.durationMs > 0
+        ? Duration(milliseconds: song.durationMs)
+        : null,
+  );
 
   void _pushMediaItem(Song song) {
     if (_currentMediaId == song.path) return;

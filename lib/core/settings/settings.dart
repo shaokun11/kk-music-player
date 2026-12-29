@@ -34,40 +34,37 @@ class AppSettings {
   });
 
   factory AppSettings.fromJson(Map<String, dynamic> json) => AppSettings(
-        autoScanOnStart: json['autoScanOnStart'] as bool? ?? true,
-        minDurationSeconds: json['minDurationSeconds'] as int? ?? 60,
-        maxDurationSeconds: json['maxDurationSeconds'] as int?,
-        excludedFolders:
-            (json['excludedFolders'] as List<dynamic>?)?.cast<String>() ??
-                const [],
-        customFolders:
-            (json['customFolders'] as List<dynamic>?)?.cast<String>() ??
-                const [],
-        scanHiddenFolders: json['scanHiddenFolders'] as bool? ?? false,
-        onlineLyrics: json['onlineLyrics'] as bool? ?? true,
-        showTranslation: json['showTranslation'] as bool? ?? true,
-        lyricFontScale: (json['lyricFontScale'] as num?)?.toDouble() ?? 1.0,
-        pauseOnHeadsetDisconnect:
-            json['pauseOnHeadsetDisconnect'] as bool? ?? true,
-        themeMode: AppThemeMode.values.firstWhere(
-          (e) => e.name == json['themeMode'],
-          orElse: () => AppThemeMode.system,
-        ),
-      );
+    autoScanOnStart: json['autoScanOnStart'] as bool? ?? true,
+    minDurationSeconds: json['minDurationSeconds'] as int? ?? 60,
+    maxDurationSeconds: json['maxDurationSeconds'] as int?,
+    excludedFolders:
+        (json['excludedFolders'] as List<dynamic>?)?.cast<String>() ?? const [],
+    customFolders:
+        (json['customFolders'] as List<dynamic>?)?.cast<String>() ?? const [],
+    scanHiddenFolders: json['scanHiddenFolders'] as bool? ?? false,
+    onlineLyrics: json['onlineLyrics'] as bool? ?? true,
+    showTranslation: json['showTranslation'] as bool? ?? true,
+    lyricFontScale: (json['lyricFontScale'] as num?)?.toDouble() ?? 1.0,
+    pauseOnHeadsetDisconnect: json['pauseOnHeadsetDisconnect'] as bool? ?? true,
+    themeMode: AppThemeMode.values.firstWhere(
+      (e) => e.name == json['themeMode'],
+      orElse: () => AppThemeMode.system,
+    ),
+  );
 
   Map<String, dynamic> toJson() => {
-        'autoScanOnStart': autoScanOnStart,
-        'minDurationSeconds': minDurationSeconds,
-        'maxDurationSeconds': maxDurationSeconds,
-        'excludedFolders': excludedFolders,
-        'customFolders': customFolders,
-        'scanHiddenFolders': scanHiddenFolders,
-        'onlineLyrics': onlineLyrics,
-        'showTranslation': showTranslation,
-        'lyricFontScale': lyricFontScale,
-        'pauseOnHeadsetDisconnect': pauseOnHeadsetDisconnect,
-        'themeMode': themeMode.name,
-      };
+    'autoScanOnStart': autoScanOnStart,
+    'minDurationSeconds': minDurationSeconds,
+    'maxDurationSeconds': maxDurationSeconds,
+    'excludedFolders': excludedFolders,
+    'customFolders': customFolders,
+    'scanHiddenFolders': scanHiddenFolders,
+    'onlineLyrics': onlineLyrics,
+    'showTranslation': showTranslation,
+    'lyricFontScale': lyricFontScale,
+    'pauseOnHeadsetDisconnect': pauseOnHeadsetDisconnect,
+    'themeMode': themeMode.name,
+  };
 
   AppSettings copyWith({
     bool? autoScanOnStart,
@@ -81,23 +78,22 @@ class AppSettings {
     double? lyricFontScale,
     bool? pauseOnHeadsetDisconnect,
     AppThemeMode? themeMode,
-  }) =>
-      AppSettings(
-        autoScanOnStart: autoScanOnStart ?? this.autoScanOnStart,
-        minDurationSeconds: minDurationSeconds ?? this.minDurationSeconds,
-        maxDurationSeconds: identical(maxDurationSeconds, _unset)
-            ? this.maxDurationSeconds
-            : maxDurationSeconds as int?,
-        excludedFolders: excludedFolders ?? this.excludedFolders,
-        customFolders: customFolders ?? this.customFolders,
-        scanHiddenFolders: scanHiddenFolders ?? this.scanHiddenFolders,
-        onlineLyrics: onlineLyrics ?? this.onlineLyrics,
-        showTranslation: showTranslation ?? this.showTranslation,
-        lyricFontScale: lyricFontScale ?? this.lyricFontScale,
-        pauseOnHeadsetDisconnect:
-            pauseOnHeadsetDisconnect ?? this.pauseOnHeadsetDisconnect,
-        themeMode: themeMode ?? this.themeMode,
-      );
+  }) => AppSettings(
+    autoScanOnStart: autoScanOnStart ?? this.autoScanOnStart,
+    minDurationSeconds: minDurationSeconds ?? this.minDurationSeconds,
+    maxDurationSeconds: identical(maxDurationSeconds, _unset)
+        ? this.maxDurationSeconds
+        : maxDurationSeconds as int?,
+    excludedFolders: excludedFolders ?? this.excludedFolders,
+    customFolders: customFolders ?? this.customFolders,
+    scanHiddenFolders: scanHiddenFolders ?? this.scanHiddenFolders,
+    onlineLyrics: onlineLyrics ?? this.onlineLyrics,
+    showTranslation: showTranslation ?? this.showTranslation,
+    lyricFontScale: lyricFontScale ?? this.lyricFontScale,
+    pauseOnHeadsetDisconnect:
+        pauseOnHeadsetDisconnect ?? this.pauseOnHeadsetDisconnect,
+    themeMode: themeMode ?? this.themeMode,
+  );
 }
 
 const _unset = Object();

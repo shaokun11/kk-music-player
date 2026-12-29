@@ -34,18 +34,22 @@ final songCountProvider = StreamProvider<int>(
   (ref) => ref.watch(databaseProvider).watchSongCount(),
 );
 
-final albumSongsProvider = StreamProvider.autoDispose.family<List<Song>, String>(
-  (ref, albumId) => ref.watch(databaseProvider).watchAlbumSongs(albumId),
-);
+final albumSongsProvider = StreamProvider.autoDispose
+    .family<List<Song>, String>(
+      (ref, albumId) => ref.watch(databaseProvider).watchAlbumSongs(albumId),
+    );
 
-final artistSongsProvider = StreamProvider.autoDispose.family<List<Song>, String>(
-  (ref, artist) => ref.watch(databaseProvider).watchArtistSongs(artist),
-);
+final artistSongsProvider = StreamProvider.autoDispose
+    .family<List<Song>, String>(
+      (ref, artist) => ref.watch(databaseProvider).watchArtistSongs(artist),
+    );
 
-final folderSongsProvider = StreamProvider.autoDispose.family<List<Song>, String>(
-  (ref, path) => ref.watch(databaseProvider).watchFolderSongs(path),
-);
+final folderSongsProvider = StreamProvider.autoDispose
+    .family<List<Song>, String>(
+      (ref, path) => ref.watch(databaseProvider).watchFolderSongs(path),
+    );
 
-final playlistSongsProvider = StreamProvider.autoDispose.family<List<Song>, int>(
-  (ref, id) => ref.watch(databaseProvider).watchPlaylistSongs(id),
-);
+final playlistSongsProvider = StreamProvider.autoDispose
+    .family<List<Song>, int>(
+      (ref, id) => ref.watch(databaseProvider).watchPlaylistSongs(id),
+    );

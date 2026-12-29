@@ -104,7 +104,9 @@ class _LyricsViewState extends ConsumerState<LyricsView> {
             final textColor = active
                 ? scheme.onSurface
                 : scheme.onSurface.withValues(alpha: 0.38);
-            final translation = widget.showTranslation ? line.translation : null;
+            final translation = widget.showTranslation
+                ? line.translation
+                : null;
 
             return InkWell(
               onTap: () => ref.read(playerProvider.notifier).seek(line.time),
@@ -125,7 +127,8 @@ class _LyricsViewState extends ConsumerState<LyricsView> {
                         color: textColor,
                       ),
                     ),
-                    if (translation != null && translation.trim().isNotEmpty) ...[
+                    if (translation != null &&
+                        translation.trim().isNotEmpty) ...[
                       const SizedBox(height: 4),
                       Text(
                         translation,
@@ -134,7 +137,9 @@ class _LyricsViewState extends ConsumerState<LyricsView> {
                         textAlign: TextAlign.center,
                         style: TextStyle(
                           fontSize: 12.5 * widget.fontScale,
-                          color: scheme.onSurface.withValues(alpha: active ? 0.6 : 0.3),
+                          color: scheme.onSurface.withValues(
+                            alpha: active ? 0.6 : 0.3,
+                          ),
                         ),
                       ),
                     ],

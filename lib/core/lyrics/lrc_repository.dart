@@ -13,16 +13,10 @@ class LyricsRepository {
   final AppDatabase db;
   final http.Client client;
 
-  LyricsRepository({
-    required this.api,
-    required this.db,
-    http.Client? client,
-  }) : client = client ?? http.Client();
+  LyricsRepository({required this.api, required this.db, http.Client? client})
+    : client = client ?? http.Client();
 
-  Future<ParsedLyrics?> load(
-    Song song, {
-    required bool allowOnline,
-  }) async {
+  Future<ParsedLyrics?> load(Song song, {required bool allowOnline}) async {
     final local = await _loadLocal(song);
     if (local != null) return local;
 
@@ -87,10 +81,7 @@ class LyricsRepository {
     final artist = song.artist.trim();
 
     final queries = <Map<String, String>>[
-      {
-        'track_name': title,
-        if (artist.isNotEmpty) 'artist_name': artist,
-      },
+      {'track_name': title, if (artist.isNotEmpty) 'artist_name': artist},
       {'q': title},
     ];
 
@@ -111,9 +102,9 @@ class LyricsRepository {
         if (data is! List) continue;
         final items = data.whereType<Map<String, dynamic>>().toList();
         if (items.isEmpty) continue;
-        items.sort((a, b) => _durationDiff(a, song).compareTo(
-              _durationDiff(b, song),
-            ));
+        items.sort(
+          (a, b) => _durationDiff(a, song).compareTo(_durationDiff(b, song)),
+        );
         for (final item in items) {
           final synced = item['syncedLyrics'];
           final plain = item['plainLyrics'];
@@ -147,8 +138,10 @@ final lyricsRepositoryProvider = Provider<LyricsRepository>(
   ),
 );
 
-final lyricsProvider =
-    FutureProvider.autoDispose.family<ParsedLyrics?, Song>((ref, song) {
+final lyricsProvider = FutureProvider.autoDispose.family<ParsedLyrics?, Song>((
+  ref,
+  song,
+) {
   final repository = ref.watch(lyricsRepositoryProvider);
   final settings = ref.watch(settingsProvider).value ?? const AppSettings();
   return repository.load(song, allowOnline: settings.onlineLyrics);

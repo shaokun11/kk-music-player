@@ -18,9 +18,12 @@ class SearchQueryNotifier extends Notifier<String> {
   void updateQuery(String value) => state = value;
 }
 
-final searchQueryProvider =
-    NotifierProvider<SearchQueryNotifier, String>(SearchQueryNotifier.new);
-final searchResultsProvider = FutureProvider.autoDispose<List<Song>>((ref) async {
+final searchQueryProvider = NotifierProvider<SearchQueryNotifier, String>(
+  SearchQueryNotifier.new,
+);
+final searchResultsProvider = FutureProvider.autoDispose<List<Song>>((
+  ref,
+) async {
   final query = ref.watch(searchQueryProvider).trim();
   if (query.isEmpty) return const [];
   await Future<void>.delayed(const Duration(milliseconds: 220));
@@ -80,8 +83,10 @@ class _SearchPageState extends ConsumerState<SearchPage> {
             filled: true,
             fillColor: scheme.surfaceContainerHighest,
             isDense: true,
-            contentPadding:
-                const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 12,
+              vertical: 10,
+            ),
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(14),
               borderSide: BorderSide.none,
@@ -142,9 +147,9 @@ class _SearchHints extends ConsumerWidget {
     final recent = ref.watch(recentSongsProvider).asData?.value ?? const [];
     final scheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
-    final chips = <String>{
-      ...recent.take(6).map((song) => song.displayArtist),
-    }.where((item) => item.trim().isNotEmpty).toList();
+    final chips = <String>{...recent.take(6).map((song) => song.displayArtist)}
+        .where((item) => item.trim().isNotEmpty)
+        .toList();
 
     return ListView(
       padding: const EdgeInsets.all(AppSpacing.page),
@@ -154,7 +159,9 @@ class _SearchHints extends ConsumerWidget {
         if (chips.isEmpty)
           Text(
             '输入歌曲名、歌手或专辑名',
-            style: textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
+            style: textTheme.bodyMedium?.copyWith(
+              color: scheme.onSurfaceVariant,
+            ),
           )
         else
           Wrap(
@@ -162,10 +169,7 @@ class _SearchHints extends ConsumerWidget {
             runSpacing: 8,
             children: [
               for (final chip in chips)
-                ActionChip(
-                  label: Text(chip),
-                  onPressed: () => onPick(chip),
-                ),
+                ActionChip(label: Text(chip), onPressed: () => onPick(chip)),
             ],
           ),
         if (recent.isNotEmpty) ...[
@@ -175,10 +179,9 @@ class _SearchHints extends ConsumerWidget {
           for (final song in recent.take(5))
             SongTile(
               song: song,
-              onTap: () => ref.read(playerProvider.notifier).playAll(
-                    recent,
-                    index: recent.indexOf(song),
-                  ),
+              onTap: () => ref
+                  .read(playerProvider.notifier)
+                  .playAll(recent, index: recent.indexOf(song)),
               onLongPress: () => showSongActions(context, ref, song),
               contentPadding: EdgeInsets.zero,
             ),

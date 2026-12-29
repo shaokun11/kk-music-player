@@ -58,7 +58,12 @@ void main() {
 
   group('decodeLyricBytes', () {
     test('UTF-8 BOM', () {
-      final bytes = Uint8List.fromList([0xEF, 0xBB, 0xBF, ...utf8.encode('你好')]);
+      final bytes = Uint8List.fromList([
+        0xEF,
+        0xBB,
+        0xBF,
+        ...utf8.encode('你好'),
+      ]);
       expect(decodeLyricBytes(bytes), '你好');
     });
 
@@ -68,7 +73,14 @@ void main() {
     });
 
     test('UTF-16LE', () {
-      final bytes = Uint8List.fromList([0xFF, 0xFE, 0x60, 0x4F, 0x7D, 0x59]); // 你好
+      final bytes = Uint8List.fromList([
+        0xFF,
+        0xFE,
+        0x60,
+        0x4F,
+        0x7D,
+        0x59,
+      ]); // 你好
       expect(decodeLyricBytes(bytes), '你好');
     });
   });

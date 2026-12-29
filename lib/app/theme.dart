@@ -127,8 +127,12 @@ ThemeData buildTheme(Brightness brightness) {
           fontWeight: FontWeight.w700,
           letterSpacing: -0.3,
         ),
-        titleLarge: base.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w600),
-        titleMedium: base.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
+        titleLarge: base.textTheme.titleLarge?.copyWith(
+          fontWeight: FontWeight.w600,
+        ),
+        titleMedium: base.textTheme.titleMedium?.copyWith(
+          fontWeight: FontWeight.w600,
+        ),
         bodyLarge: base.textTheme.bodyLarge?.copyWith(height: 1.5),
         bodyMedium: base.textTheme.bodyMedium?.copyWith(height: 1.45),
         bodySmall: base.textTheme.bodySmall?.copyWith(height: 1.4),
@@ -199,7 +203,9 @@ ThemeData buildTheme(Brightness brightness) {
       surfaceTintColor: Colors.transparent,
       modalBackgroundColor: scheme.surface,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.sheet)),
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(AppRadius.sheet),
+        ),
       ),
       showDragHandle: false,
     ),
@@ -215,7 +221,9 @@ ThemeData buildTheme(Brightness brightness) {
     snackBarTheme: SnackBarThemeData(
       behavior: SnackBarBehavior.floating,
       backgroundColor: scheme.inverseSurface,
-      contentTextStyle: textTheme.bodyMedium?.copyWith(color: scheme.onInverseSurface),
+      contentTextStyle: textTheme.bodyMedium?.copyWith(
+        color: scheme.onInverseSurface,
+      ),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
     ),
     dialogTheme: DialogThemeData(

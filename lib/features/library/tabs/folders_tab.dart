@@ -121,17 +121,15 @@ class _FolderTile extends ConsumerWidget {
     final messenger = ScaffoldMessenger.of(context);
     if (excluded.contains(folder.path)) {
       excluded.remove(folder.path);
-      ref.read(settingsProvider.notifier).mutate(
-            (current) => current.copyWith(excludedFolders: excluded),
-          );
-      messenger.showSnackBar(
-        SnackBar(content: Text('已恢复扫描「${folder.name}」')),
-      );
+      ref
+          .read(settingsProvider.notifier)
+          .mutate((current) => current.copyWith(excludedFolders: excluded));
+      messenger.showSnackBar(SnackBar(content: Text('已恢复扫描「${folder.name}」')));
     } else {
       excluded.add(folder.path);
-      ref.read(settingsProvider.notifier).mutate(
-            (current) => current.copyWith(excludedFolders: excluded),
-          );
+      ref
+          .read(settingsProvider.notifier)
+          .mutate((current) => current.copyWith(excludedFolders: excluded));
       messenger.showSnackBar(
         SnackBar(content: Text('已排除「${folder.name}」，重新扫描后生效')),
       );

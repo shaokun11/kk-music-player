@@ -25,10 +25,7 @@ class ArtworkView extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final scheme = Theme.of(context).colorScheme;
-    final bytes = ref
-        .watch(artworkProvider((artworkKey, uri)))
-        .asData
-        ?.value;
+    final bytes = ref.watch(artworkProvider((artworkKey, uri))).asData?.value;
 
     return ClipRRect(
       borderRadius: BorderRadius.circular(radius),
@@ -68,10 +65,7 @@ class _ArtworkPlaceholder extends StatelessWidget {
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [
-            scheme.primaryContainer,
-            scheme.secondaryContainer,
-          ],
+          colors: [scheme.primaryContainer, scheme.secondaryContainer],
         ),
       ),
       child: Center(
@@ -125,10 +119,7 @@ class _ArtworkBackdropState extends ConsumerState<ArtworkBackdrop> {
         gradient: LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [
-            tint.withValues(alpha: 0.45),
-            scheme.surface,
-          ],
+          colors: [tint.withValues(alpha: 0.45), scheme.surface],
           stops: const [0.0, 0.9],
         ),
       ),
