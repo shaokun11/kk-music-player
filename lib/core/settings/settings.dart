@@ -6,6 +6,9 @@ enum AppThemeMode { system, light, dark }
 
 enum RepeatMode { off, all, one }
 
+/// 配色方案 id；中文名与种子色见 app/theme.dart
+enum AppPalette { mistBlue, warmApricot, duskViolet, rose, graphite, moss }
+
 class AppSettings {
   final bool autoScanOnStart;
   final int minDurationSeconds;
@@ -18,6 +21,7 @@ class AppSettings {
   final double lyricFontScale;
   final bool pauseOnHeadsetDisconnect;
   final AppThemeMode themeMode;
+  final AppPalette palette;
 
   const AppSettings({
     this.autoScanOnStart = true,
@@ -31,6 +35,7 @@ class AppSettings {
     this.lyricFontScale = 1.0,
     this.pauseOnHeadsetDisconnect = true,
     this.themeMode = AppThemeMode.system,
+    this.palette = AppPalette.mistBlue,
   });
 
   factory AppSettings.fromJson(Map<String, dynamic> json) => AppSettings(
@@ -50,6 +55,10 @@ class AppSettings {
       (e) => e.name == json['themeMode'],
       orElse: () => AppThemeMode.system,
     ),
+    palette: AppPalette.values.firstWhere(
+      (e) => e.name == json['palette'],
+      orElse: () => AppPalette.mistBlue,
+    ),
   );
 
   Map<String, dynamic> toJson() => {
@@ -64,6 +73,7 @@ class AppSettings {
     'lyricFontScale': lyricFontScale,
     'pauseOnHeadsetDisconnect': pauseOnHeadsetDisconnect,
     'themeMode': themeMode.name,
+    'palette': palette.name,
   };
 
   AppSettings copyWith({
@@ -78,6 +88,7 @@ class AppSettings {
     double? lyricFontScale,
     bool? pauseOnHeadsetDisconnect,
     AppThemeMode? themeMode,
+    AppPalette? palette,
   }) => AppSettings(
     autoScanOnStart: autoScanOnStart ?? this.autoScanOnStart,
     minDurationSeconds: minDurationSeconds ?? this.minDurationSeconds,
@@ -93,6 +104,7 @@ class AppSettings {
     pauseOnHeadsetDisconnect:
         pauseOnHeadsetDisconnect ?? this.pauseOnHeadsetDisconnect,
     themeMode: themeMode ?? this.themeMode,
+    palette: palette ?? this.palette,
   );
 }
 

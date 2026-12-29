@@ -1,21 +1,62 @@
 import 'package:flutter/material.dart';
+import 'package:kk_music/core/settings/settings.dart';
 
 /// kk音乐盒 设计令牌 —— 清新 · 自然 · 简约
-abstract final class AppColors {
-  static const moss = Color(0xFF5C8A6A);
-  static const mossDeep = Color(0xFF3F6B4F);
-  static const mint = Color(0xFF8FC49B);
-  static const sand = Color(0xFFD9A15B);
-  static const bgLight = Color(0xFFF7F8F4);
-  static const textLight = Color(0xFF1E2621);
-  static const textSecondaryLight = Color(0xFF6B756E);
-  static const outlineLight = Color(0xFFE3E7DF);
-  static const bgDark = Color(0xFF12160F);
-  static const surfaceDark = Color(0xFF1A211B);
-  static const surfaceVariantDark = Color(0xFF242C26);
-  static const textDark = Color(0xFFE9EDE7);
-  static const textSecondaryDark = Color(0xFF9AA79E);
-  static const outlineDark = Color(0xFF2E3830);
+/// 一套配色的定义：中文名、种子色、Material 3 动态色变体。
+class AppPaletteSpec {
+  final String label;
+  final Color seed;
+  final DynamicSchemeVariant variant;
+
+  const AppPaletteSpec(this.label, this.seed, this.variant);
+}
+
+/// 全部可选配色。整体换色只需改种子色，具体色阶由 Material 3 算法生成，
+/// 明暗两套均保证可访问的对比度。
+const appPalettes = <AppPalette, AppPaletteSpec>{
+  AppPalette.mistBlue: AppPaletteSpec(
+    '雾蓝',
+    Color(0xFF4E7EAE),
+    DynamicSchemeVariant.tonalSpot,
+  ),
+  AppPalette.warmApricot: AppPaletteSpec(
+    '暖杏',
+    Color(0xFFE3906C),
+    DynamicSchemeVariant.tonalSpot,
+  ),
+  AppPalette.duskViolet: AppPaletteSpec(
+    '暮紫',
+    Color(0xFF7F6BC7),
+    DynamicSchemeVariant.tonalSpot,
+  ),
+  AppPalette.rose: AppPaletteSpec(
+    '玫瑰',
+    Color(0xFFC9657A),
+    DynamicSchemeVariant.tonalSpot,
+  ),
+  AppPalette.graphite: AppPaletteSpec(
+    '石墨',
+    Color(0xFF5E6670),
+    DynamicSchemeVariant.neutral,
+  ),
+  AppPalette.moss: AppPaletteSpec(
+    '苔绿',
+    Color(0xFF5C8A6A),
+    DynamicSchemeVariant.tonalSpot,
+  ),
+};
+
+AppPaletteSpec paletteSpec(AppPalette palette) =>
+    appPalettes[palette] ?? appPalettes[AppPalette.mistBlue]!;
+
+/// 生成某套配色在指定明暗模式下的 Material 3 色板。
+ColorScheme buildColorScheme(AppPalette palette, Brightness brightness) {
+  final spec = paletteSpec(palette);
+  return ColorScheme.fromSeed(
+    seedColor: spec.seed,
+    brightness: brightness,
+    dynamicSchemeVariant: spec.variant,
+  );
 }
 
 abstract final class AppRadius {
@@ -34,69 +75,11 @@ abstract final class AppSpacing {
   static const xl = 32.0;
 }
 
-const _lightScheme = ColorScheme.light(
-  primary: AppColors.moss,
-  onPrimary: Color(0xFFFFFFFF),
-  primaryContainer: Color(0xFFDCE9DE),
-  onPrimaryContainer: Color(0xFF1E3A28),
-  secondary: Color(0xFF6F7F6A),
-  onSecondary: Color(0xFFFFFFFF),
-  secondaryContainer: Color(0xFFE4EBE0),
-  onSecondaryContainer: Color(0xFF263023),
-  tertiary: AppColors.sand,
-  onTertiary: Color(0xFFFFFFFF),
-  tertiaryContainer: Color(0xFFF6E6D0),
-  onTertiaryContainer: Color(0xFF3F2A0F),
-  surface: AppColors.bgLight,
-  onSurface: AppColors.textLight,
-  surfaceContainerLowest: Color(0xFFFFFFFF),
-  surfaceContainerLow: Color(0xFFFFFFFF),
-  surfaceContainer: Color(0xFFF1F3EC),
-  surfaceContainerHigh: Color(0xFFEBEEE6),
-  surfaceContainerHighest: Color(0xFFEEF1EA),
-  onSurfaceVariant: AppColors.textSecondaryLight,
-  outline: Color(0xFFB9C2B6),
-  outlineVariant: AppColors.outlineLight,
-  inverseSurface: Color(0xFF2A332C),
-  onInverseSurface: Color(0xFFF2F5EE),
-  inversePrimary: AppColors.mint,
-  shadow: Color(0xFF1E2621),
-  scrim: Color(0xFF1E2621),
-);
-
-const _darkScheme = ColorScheme.dark(
-  primary: AppColors.mint,
-  onPrimary: Color(0xFF0F2918),
-  primaryContainer: Color(0xFF2C3A30),
-  onPrimaryContainer: Color(0xFFD8EBDD),
-  secondary: Color(0xFFB7C7B2),
-  onSecondary: Color(0xFF223021),
-  secondaryContainer: Color(0xFF2E3A2C),
-  onSecondaryContainer: Color(0xFFD6E3D0),
-  tertiary: Color(0xFFE0B071),
-  onTertiary: Color(0xFF3A2510),
-  tertiaryContainer: Color(0xFF4A341C),
-  onTertiaryContainer: Color(0xFFF8E3C4),
-  surface: AppColors.bgDark,
-  onSurface: AppColors.textDark,
-  surfaceContainerLowest: Color(0xFF0D110B),
-  surfaceContainerLow: AppColors.surfaceDark,
-  surfaceContainer: Color(0xFF1F2620),
-  surfaceContainerHigh: Color(0xFF252D26),
-  surfaceContainerHighest: AppColors.surfaceVariantDark,
-  onSurfaceVariant: AppColors.textSecondaryDark,
-  outline: Color(0xFF4A554C),
-  outlineVariant: AppColors.outlineDark,
-  inverseSurface: Color(0xFFE4E9E0),
-  onInverseSurface: Color(0xFF1A211B),
-  inversePrimary: AppColors.moss,
-  shadow: Color(0xFF000000),
-  scrim: Color(0xFF000000),
-);
-
-ThemeData buildTheme(Brightness brightness) {
-  final isDark = brightness == Brightness.dark;
-  final scheme = isDark ? _darkScheme : _lightScheme;
+ThemeData buildTheme(
+  Brightness brightness, {
+  AppPalette palette = AppPalette.mistBlue,
+}) {
+  final scheme = buildColorScheme(palette, brightness);
 
   final base = ThemeData(
     useMaterial3: true,

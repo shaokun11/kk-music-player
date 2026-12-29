@@ -163,12 +163,10 @@ class SettingsPage extends ConsumerWidget {
           Card(
             child: ListTile(
               leading: const Icon(Icons.palette_outlined),
-              title: const Text('主题模式'),
-              trailing: Text(switch (settings.themeMode) {
-                AppThemeMode.system => '跟随系统',
-                AppThemeMode.light => '浅色',
-                AppThemeMode.dark => '深色',
-              }),
+              title: const Text('外观'),
+              trailing: Text(
+                '${paletteSpec(settings.palette).label} · ${themeModeLabel(settings.themeMode)}',
+              ),
               onTap: () => openThemePicker(context, ref),
             ),
           ),

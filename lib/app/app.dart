@@ -16,8 +16,8 @@ class KkMusicApp extends ConsumerWidget {
     return MaterialApp.router(
       title: 'kk音乐盒',
       debugShowCheckedModeBanner: false,
-      theme: buildTheme(Brightness.light),
-      darkTheme: buildTheme(Brightness.dark),
+      theme: buildTheme(Brightness.light, palette: settings.palette),
+      darkTheme: buildTheme(Brightness.dark, palette: settings.palette),
       themeMode: switch (settings.themeMode) {
         AppThemeMode.system => ThemeMode.system,
         AppThemeMode.light => ThemeMode.light,
