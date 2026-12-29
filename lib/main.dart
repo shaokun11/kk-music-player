@@ -26,6 +26,8 @@ Future<void> main() async {
       androidNotificationOngoing: true,
       androidStopForegroundOnPause: true,
       preloadArtwork: false,
+      artDownscaleWidth: 512,
+      artDownscaleHeight: 512,
     ),
   );
 

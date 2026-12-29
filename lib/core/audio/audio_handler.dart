@@ -11,6 +11,9 @@ class KkAudioHandler extends BaseAudioHandler with SeekHandler {
 
   List<Song> _songs = const [];
   String? _currentMediaId;
+  String? _currentArt;
+  String? _artFile;
+  String? _artFor;
 
   KkAudioHandler(this.player) {
     player.playbackEventStream.listen((_) => _broadcast());
@@ -29,13 +32,16 @@ class KkAudioHandler extends BaseAudioHandler with SeekHandler {
     final index = initialIndex.clamp(0, songs.length - 1);
     final sources = <AudioSource>[
       for (final song in songs)
-        AudioSource.uri(Uri.parse(song.uri), tag: _mediaItemOf(song)),
+        AudioSource.uri(
+          Uri.parse(song.uri),
+          tag: _mediaItemOf(song, _artFor == song.path ? _artFile : null),
+        ),
     ];
     await player.setAudioSources(sources, initialIndex: index);
     _pushMediaItem(songs[index]);
   }
 
-  MediaItem _mediaItemOf(Song song) => MediaItem(
+  MediaItem _mediaItemOf(Song song, String? artFile) => MediaItem(
     id: song.path,
     title: song.displayTitle,
     artist: song.displayArtist,
@@ -43,12 +49,29 @@ class KkAudioHandler extends BaseAudioHandler with SeekHandler {
     duration: song.durationMs > 0
         ? Duration(milliseconds: song.durationMs)
         : null,
+    // audio_service 的 Android/iOS 原生端都按 extras['artCacheFile'] 读取封面文件
+    artUri: artFile == null ? null : Uri.file(artFile),
+    extras: artFile == null ? null : {'artCacheFile': artFile},
   );
 
+  /// 封面落盘后刷新通知栏 / 锁屏封面。
+  void setArtwork(String songPath, String? artFile) {
+    _artFor = songPath;
+    _artFile = artFile;
+    if (_currentMediaId != songPath) return;
+    final index = player.currentIndex ?? 0;
+    if (index < 0 || index >= _songs.length || _songs[index].path != songPath) {
+      return;
+    }
+    _pushMediaItem(_songs[index]);
+  }
+
   void _pushMediaItem(Song song) {
-    if (_currentMediaId == song.path) return;
+    final art = _artFor == song.path ? _artFile : null;
+    if (_currentMediaId == song.path && art == _currentArt) return;
     _currentMediaId = song.path;
-    mediaItem.add(_mediaItemOf(song));
+    _currentArt = art;
+    mediaItem.add(_mediaItemOf(song, art));
   }
 
   void _broadcast() {
@@ -113,6 +136,9 @@ class KkAudioHandler extends BaseAudioHandler with SeekHandler {
   Future<void> stop() async {
     await player.stop();
     _currentMediaId = null;
+    _currentArt = null;
+    _artFile = null;
+    _artFor = null;
     playbackState.add(
       PlaybackState(
         processingState: AudioProcessingState.idle,

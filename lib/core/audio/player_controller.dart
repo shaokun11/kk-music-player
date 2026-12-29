@@ -130,6 +130,7 @@ class PlayerNotifier extends Notifier<PlayerState> {
           isLoading: false,
         );
         unawaited(_recordPlay(state.queue[index]));
+        unawaited(_syncArtwork());
         unawaited(_save());
       }),
     );
@@ -186,6 +187,7 @@ class PlayerNotifier extends Notifier<PlayerState> {
       isLoading: true,
     );
     await _handler.loadQueue(songs, clamped);
+    unawaited(_syncArtwork());
     await _handler.player.setLoopMode(_loopModeOf(state.repeatMode));
     await _handler.play();
     await _recordPlay(songs[clamped]);
@@ -279,6 +281,7 @@ class PlayerNotifier extends Notifier<PlayerState> {
       isLoading: true,
     );
     await _handler.loadQueue(next, nextIndex);
+    unawaited(_syncArtwork());
     if (state.position > Duration.zero) await _handler.seek(state.position);
     if (state.isPlaying) await _handler.play();
     unawaited(_save());
@@ -366,11 +369,24 @@ class PlayerNotifier extends Notifier<PlayerState> {
       return;
     }
     await _handler.loadQueue(songs, clamped);
+    unawaited(_syncArtwork());
     if (preservePosition && previousPosition > Duration.zero) {
       await _handler.seek(previousPosition);
     }
     if (wasPlaying) await _handler.play();
     unawaited(_save());
+  }
+
+  /// 为当前曲目解析封面文件并推给 MediaSession（通知栏 / 锁屏封面）。
+  Future<void> _syncArtwork() async {
+    final song = state.current;
+    if (song == null) return;
+    final path = song.path;
+    final file = await ref
+        .read(artworkCacheProvider)
+        .fileFor(song.albumId, song.uri);
+    if (state.current?.path != path) return;
+    _handler.setArtwork(path, file);
   }
 
   Future<void> _recordPlay(Song song) async {
@@ -416,6 +432,7 @@ class PlayerNotifier extends Notifier<PlayerState> {
         isLoading: false,
       );
       await _handler.loadQueue(songs, index);
+      unawaited(_syncArtwork());
       await _handler.player.setLoopMode(_loopModeOf(repeat));
       if (position > Duration.zero) await _handler.seek(position);
     } catch (_) {

@@ -38,6 +38,33 @@ CustomTransitionPage<void> _fadePage<T>(GoRouterState state, Widget child) {
   );
 }
 
+/// 播放页：从底部滑起，像"展开"迷你播放条。
+CustomTransitionPage<void> _playerPage(GoRouterState state, Widget child) {
+  return CustomTransitionPage<void>(
+    key: state.pageKey,
+    child: child,
+    transitionDuration: const Duration(milliseconds: 420),
+    reverseTransitionDuration: const Duration(milliseconds: 320),
+    transitionsBuilder: (context, animation, secondaryAnimation, widget) {
+      final curved = CurvedAnimation(
+        parent: animation,
+        curve: Curves.easeOutCubic,
+        reverseCurve: Curves.easeInCubic,
+      );
+      return FadeTransition(
+        opacity: curved,
+        child: SlideTransition(
+          position: Tween<Offset>(
+            begin: const Offset(0, 0.12),
+            end: Offset.zero,
+          ).animate(curved),
+          child: widget,
+        ),
+      );
+    },
+  );
+}
+
 final routerProvider = Provider<GoRouter>((ref) {
   return GoRouter(
     initialLocation: '/library',
@@ -74,7 +101,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/player',
-        pageBuilder: (context, state) => _fadePage(state, const PlayerPage()),
+        pageBuilder: (context, state) => _playerPage(state, const PlayerPage()),
       ),
       GoRoute(
         path: '/scan',

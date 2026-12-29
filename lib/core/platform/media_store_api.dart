@@ -60,48 +60,46 @@ class ScannedSong {
   );
 }
 
+/// Android MediaStore / SAF 通道。
+///
+/// 其它平台尚未实现原生侧：所有调用在 [MissingPluginException] 时返回"空结果"
+/// 而不是抛错，这样同一份 UI 代码在 iOS 上不会崩溃（功能待原生实现后接入）。
 class MediaStoreApi {
   static const MethodChannel _channel = MethodChannel('kk_music/media_store');
 
-  Future<bool> hasPermission() async {
-    final result = await _channel.invokeMethod<bool>('hasPermission');
-    return result ?? false;
+  Future<T?> _invoke<T>(String method, [Map<String, Object?>? args]) async {
+    try {
+      return await _channel.invokeMethod<T>(method, args);
+    } on MissingPluginException {
+      return null;
+    }
   }
+
+  Future<bool> hasPermission() async =>
+      await _invoke<bool>('hasPermission') ?? false;
 
   Future<List<ScannedSong>> scan({
     required int minDurationMs,
     int sinceModified = 0,
   }) async {
-    final raw = await _channel.invokeMethod<List<dynamic>>('scan', {
+    final raw = await _invoke<List<dynamic>>('scan', {
       'minDurationMs': minDurationMs,
       'sinceModified': sinceModified,
     });
-    if (raw == null) return const [];
-    return raw
-        .whereType<Map<Object?, Object?>>()
-        .map(ScannedSong.fromMap)
-        .where((song) => song.uri.isNotEmpty)
-        .toList();
+    return _parse(raw);
   }
 
   Future<Uint8List?> artwork(String uri) async {
     if (uri.isEmpty) return null;
-    return _channel.invokeMethod<Uint8List>('artwork', {'uri': uri});
+    return _invoke<Uint8List>('artwork', {'uri': uri});
   }
 
-  Future<String?> pickFolder() => _channel.invokeMethod<String>('pickTree');
+  /// 打开系统目录选择器；[initialPath] 用于让选择器尽量定位到该目录。
+  Future<String?> pickFolder({String? initialPath}) =>
+      _invoke<String>('pickTree', {'initialPath': initialPath ?? ''});
 
-  Future<List<ScannedSong>> scanFolder(String treeUri) async {
-    final raw = await _channel.invokeMethod<List<dynamic>>('scanTree', {
-      'uri': treeUri,
-    });
-    if (raw == null) return const [];
-    return raw
-        .whereType<Map<Object?, Object?>>()
-        .map(ScannedSong.fromMap)
-        .where((song) => song.uri.isNotEmpty)
-        .toList();
-  }
+  Future<List<ScannedSong>> scanFolder(String treeUri) async =>
+      _parse(await _invoke<List<dynamic>>('scanTree', {'uri': treeUri}));
 
   Future<Uint8List?> readRange({
     required String uri,
@@ -109,7 +107,7 @@ class MediaStoreApi {
     required int length,
   }) async {
     if (uri.isEmpty || length <= 0) return null;
-    return _channel.invokeMethod<Uint8List>('readRange', {
+    return _invoke<Uint8List>('readRange', {
       'uri': uri,
       'offset': offset,
       'length': length,
@@ -121,9 +119,24 @@ class MediaStoreApi {
     String? folderUri,
   }) async {
     if (path.isEmpty) return null;
-    return _channel.invokeMethod<Uint8List>('readSiblingLyric', {
+    return _invoke<Uint8List>('readSiblingLyric', {
       'path': path,
       'folderUri': folderUri ?? '',
     });
+  }
+
+  /// 该目录当前是否已能读取同名 .lrc（低版本有存储权限，或已被 SAF 树授权覆盖）。
+  Future<bool> canAccessFolder(String path) async {
+    if (path.isEmpty) return false;
+    return await _invoke<bool>('canAccessFolder', {'path': path}) ?? false;
+  }
+
+  List<ScannedSong> _parse(List<dynamic>? raw) {
+    if (raw == null) return const [];
+    return raw
+        .whereType<Map<Object?, Object?>>()
+        .map(ScannedSong.fromMap)
+        .where((song) => song.uri.isNotEmpty)
+        .toList();
   }
 }

@@ -10,6 +10,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.provider.DocumentsContract
 import android.provider.MediaStore
 import androidx.core.content.ContextCompat
 import androidx.documentfile.provider.DocumentFile
@@ -51,7 +52,8 @@ class MainActivity : AudioServiceActivity() {
             "hasPermission" -> result.success(hasAudioPermission())
             "scan" -> runAsync(result) { scan(call) }
             "artwork" -> runAsync(result) { artwork(call.argument<String>("uri").orEmpty()) }
-            "pickTree" -> pickTree(result)
+            "pickTree" -> pickTree(result, call.argument<String>("initialPath"))
+            "canAccessFolder" -> result.success(canAccessFolder(call.argument<String>("path").orEmpty()))
             "scanTree" -> runAsync(result) { scanTree(call.argument<String>("uri").orEmpty()) }
             "readRange" -> runAsync(result) { readRange(call) }
             "readSiblingLyric" -> runAsync(result) { readSiblingLyric(call) }
@@ -187,7 +189,7 @@ class MainActivity : AudioServiceActivity() {
 
     // ---------------------------------------------------------------- SAF folders
 
-    private fun pickTree(result: MethodChannel.Result) {
+    private fun pickTree(result: MethodChannel.Result, initialPath: String? = null) {
         pendingTreeResult = result
         val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).apply {
             addFlags(
@@ -195,6 +197,10 @@ class MainActivity : AudioServiceActivity() {
                     Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION or
                     Intent.FLAG_GRANT_PREFIX_URI_PERMISSION
             )
+            // 尽量让选择器直接打开歌曲所在目录（Android 11+ 支持子目录提示，低版本忽略）
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !initialPath.isNullOrBlank()) {
+                initialDocumentUri(initialPath)?.let { putExtra(DocumentsContract.EXTRA_INITIAL_URI, it) }
+            }
         }
         try {
             startActivityForResult(intent, REQ_PICK_TREE)
@@ -379,16 +385,138 @@ class MainActivity : AudioServiceActivity() {
         val songFile = File(pathOrUri)
         val parent = songFile.parentFile ?: return null
         val base = songFile.nameWithoutExtension
-        val candidates = parent.listFiles() ?: return null
-        for (candidate in candidates) {
-            val name = candidate.name
-            val lower = name.lowercase()
-            if (!lower.startsWith("$base.".lowercase())) continue
-            if (LYRIC_EXTENSIONS.none { lower.endsWith(".$it") }) continue
-            return try {
-                candidate.readBytes()
+
+        // 1) 直接读取：Android 10 及以下，或应用自己拥有的目录
+        val direct = parent.listFiles()
+        if (direct != null) {
+            for (candidate in direct) {
+                val lower = candidate.name.lowercase()
+                if (!lower.startsWith("$base.".lowercase())) continue
+                if (LYRIC_EXTENSIONS.none { lower.endsWith(".$it") }) continue
+                val bytes = try {
+                    candidate.readBytes()
+                } catch (_: Throwable) {
+                    null
+                }
+                if (bytes != null && bytes.isNotEmpty()) return bytes
+            }
+        }
+
+        // 2) Android 11+ 分区存储：.lrc 不是媒体文件，通过用户授权过的 SAF 树读取
+        return readLyricThroughGrantedTree(parent.absolutePath, base)
+    }
+
+    // ---------------------------------------------------------------- shared storage paths
+
+    /** /sdcard、/mnt/sdcard 统一成 /storage/emulated/0 */
+    private fun normalizeStoragePath(path: String): String = when {
+        path.startsWith("/sdcard/") || path == "/sdcard" ->
+            "/storage/emulated/0" + path.removePrefix("/sdcard")
+        path.startsWith("/mnt/sdcard/") || path == "/mnt/sdcard" ->
+            "/storage/emulated/0" + path.removePrefix("/mnt/sdcard")
+        else -> path
+    }
+
+    /** 共享存储路径 → (卷名, 卷内相对路径)。/storage/emulated/0/Music/a → ("primary", "Music/a") */
+    private fun toDocumentLocation(path: String): Pair<String, String>? {
+        val match = Regex("^/storage/([^/]+)(/.*)?$").find(normalizeStoragePath(path)) ?: return null
+        val volume = if (match.groupValues[1] == "emulated") "primary" else match.groupValues[1]
+        return volume to match.groupValues[2].trimStart('/')
+    }
+
+    private fun storageRoot(volume: String): String =
+        if (volume == "primary") "/storage/emulated/0" else "/storage/$volume"
+
+    private fun initialDocumentUri(path: String): Uri? {
+        val (volume, rel) = toDocumentLocation(path) ?: return null
+        val docId = if (rel.isBlank()) volume else "$volume:$rel"
+        return DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", docId)
+    }
+
+    /** 已持久化授权的外部存储树：treeUri to (treeDocId, 卷, 卷内目录) */
+    private fun grantedStorageTrees(): List<Triple<Uri, String, Pair<String, String>>> {
+        return contentResolver.persistedUriPermissions
+            .filter { it.isReadPermission && it.uri.authority == "com.android.externalstorage.documents" }
+            .mapNotNull { permission ->
+                val treeId = try {
+                    DocumentsContract.getTreeDocumentId(permission.uri)
+                } catch (_: Throwable) {
+                    return@mapNotNull null
+                }
+                val volume = treeId.substringBefore(':')
+                val rel = treeId.substringAfter(':', "").trimStart('/')
+                Triple(permission.uri, treeId, volume to rel)
+            }
+    }
+
+    /** 目录是否已能读取 .lrc：低版本有存储权限即可；否则需要覆盖该目录的 SAF 树授权 */
+    private fun canAccessFolder(path: String): Boolean {
+        val (volume, rel) = toDocumentLocation(path) ?: return false
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q && hasAudioPermission()) return true
+        val full = normalizeStoragePath(path).trimEnd('/')
+        return grantedStorageTrees().any { (_, _, base) ->
+            base.first == volume && (full == storageRoot(volume) + "/" + base.second ||
+                full.startsWith(storageRoot(volume) + "/" + base.second + "/") ||
+                base.second.isBlank())
+        }
+    }
+
+    /**
+     * 通过已授权的 SAF 树读取同名歌词。
+     * 先用 ExternalStorageProvider 的 documentId 规则直接拼出文件（无需列目录，最快），
+     * 失败再从树根逐级按名字进入目录后列出文件匹配。
+     */
+    private fun readLyricThroughGrantedTree(parentPath: String, base: String): ByteArray? {
+        val (volume, relParent) = toDocumentLocation(parentPath) ?: return null
+        val parentFull = normalizeStoragePath(parentPath).trimEnd('/')
+
+        for ((treeUri, treeDocId, base) in grantedStorageTrees()) {
+            val (treeVolume, treeRel) = base
+            if (treeVolume != volume) continue
+            val treeFullPath = storageRoot(volume) + "/" + treeRel
+            if (treeRel.isNotBlank() && parentFull != treeFullPath && !parentFull.startsWith("$treeFullPath/")) continue
+            val underTree = if (treeRel.isBlank()) relParent else parentFull.removePrefix("$treeFullPath/").trimStart('/')
+
+            // 快速路径：primary:Music/A/song.lrc（目录为树根时不加空段，避免出现 "//"）
+            for (ext in LYRIC_EXTENSIONS) {
+                for (name in listOf("$base.$ext", "$base.${ext.uppercase()}")) {
+                    val docId = listOfNotNull(treeDocId, underTree.takeIf { it.isNotBlank() }, name)
+                        .joinToString("/")
+                    val docUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, docId)
+                    val bytes = try {
+                        contentResolver.openInputStream(docUri)?.use { it.readBytes() }
+                    } catch (_: Throwable) {
+                        null
+                    }
+                    if (bytes != null && bytes.isNotEmpty()) return bytes
+                }
+            }
+
+            // 回退路径：从树根逐级进入目录后列文件（大小写不敏感）
+            var dir = DocumentFile.fromTreeUri(this, treeUri) ?: continue
+            if (underTree.isNotBlank()) {
+                for (segment in underTree.split('/').filter { it.isNotBlank() }) {
+                    dir = dir.listFiles().firstOrNull {
+                        it.isDirectory && it.name.equals(segment, ignoreCase = true)
+                    } ?: break
+                }
+                if (!dir.isDirectory) continue
+            }
+            val candidates = try {
+                dir.listFiles()
             } catch (_: Throwable) {
-                null
+                emptyArray()
+            }
+            for (candidate in candidates) {
+                val lower = candidate.name?.lowercase() ?: continue
+                if (!lower.startsWith("$base.".lowercase())) continue
+                if (LYRIC_EXTENSIONS.none { lower.endsWith(".$it") }) continue
+                val bytes = try {
+                    contentResolver.openInputStream(candidate.uri)?.use { it.readBytes() }
+                } catch (_: Throwable) {
+                    null
+                }
+                if (bytes != null && bytes.isNotEmpty()) return bytes
             }
         }
         return null
