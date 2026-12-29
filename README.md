@@ -48,7 +48,7 @@ GitHub Actions（`.github/workflows/ci.yml`）：
 
 ## 应用图标
 
-源图由脚本生成，再由 `flutter_launcher_icons` 产出各平台图标（Android 自适应图标含单色层，支持 Android 13+ 主题图标）：
+图标为黑胶唱片（深蓝渐变底 + 雾蓝光晕、黑色盘面、雾蓝标签上的白色音符），源图由脚本生成，再由 `flutter_launcher_icons` 产出各平台图标（Android 自适应图标含单色层，支持 Android 13+ 主题图标）：
 
 ```bash
 python tool/gen_icons.py            # 需要 Pillow，输出到 assets/branding/
