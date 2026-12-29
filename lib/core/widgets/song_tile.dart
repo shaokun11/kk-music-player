@@ -79,7 +79,7 @@ class SongTile extends ConsumerWidget {
                         fontWeight: FontWeight.w500,
                         color: song.isMissing
                             ? scheme.onSurfaceVariant.withValues(alpha: 0.5)
-                            : scheme.onSurface,
+                            : (selected ? scheme.primary : scheme.onSurface),
                       ),
                     ),
                     const SizedBox(height: 3),

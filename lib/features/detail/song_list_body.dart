@@ -1,12 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:kk_music/app/theme.dart';
-import 'package:kk_music/core/audio/player_controller.dart';
 import 'package:kk_music/core/db/database.dart';
 import 'package:kk_music/core/widgets/empty_state.dart';
-import 'package:kk_music/core/widgets/song_tile.dart';
+import 'package:kk_music/core/widgets/song_list_view.dart';
 import 'package:kk_music/core/widgets/artwork.dart';
-import 'package:kk_music/features/library/widgets/song_actions_sheet.dart';
 
 class SongListBody extends ConsumerWidget {
   final List<Song>? songs;
@@ -45,26 +43,7 @@ class SongListBody extends ConsumerWidget {
         ],
       );
     }
-    return ListView.builder(
-      physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsets.only(bottom: 24),
-      itemCount: list.length + 1,
-      itemBuilder: (context, index) {
-        if (index == 0) return header;
-        final song = list[index - 1];
-        return SongTile(
-          song: song,
-          onTap: () =>
-              ref.read(playerProvider.notifier).playAll(list, index: index - 1),
-          onLongPress: () => showSongActions(
-            context,
-            ref,
-            song,
-            onRemoved: onRemove == null ? null : () => onRemove!(song),
-          ),
-        );
-      },
-    );
+    return SongListView(songs: list, header: header, onRemove: onRemove);
   }
 }
 

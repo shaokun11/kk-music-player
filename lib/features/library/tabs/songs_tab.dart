@@ -5,9 +5,8 @@ import 'package:kk_music/core/audio/player_controller.dart';
 import 'package:kk_music/core/db/database.dart';
 import 'package:kk_music/core/utils/format.dart';
 import 'package:kk_music/core/widgets/empty_state.dart';
-import 'package:kk_music/core/widgets/song_tile.dart';
+import 'package:kk_music/core/widgets/song_list_view.dart';
 import 'package:kk_music/features/library/library_providers.dart';
-import 'package:kk_music/features/library/widgets/song_actions_sheet.dart';
 import 'package:kk_music/features/scan/scan_controller.dart';
 
 enum SongSort { title, artist, duration, recent }
@@ -79,48 +78,45 @@ class _SongsTabState extends ConsumerState<SongsTab> {
         final sorted = _sorted(songs);
         return RefreshIndicator(
           onRefresh: () => ref.read(scanProvider.notifier).scan(full: true),
-          child: ListView.builder(
-            physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.only(bottom: 24),
-            itemCount: sorted.length + 1,
-            itemBuilder: (context, index) {
-              if (index == 0) {
-                return _LibrarySummary(
-                  songs: sorted,
-                  scan: scan,
-                  sort: _sort,
-                  onSortChanged: (sort) => setState(() => _sort = sort),
-                );
-              }
-              final song = sorted[index - 1];
+          child: SongListView(
+            songs: sorted,
+            header: _LibrarySummary(
+              songs: sorted,
+              scan: scan,
+              sort: _sort,
+              onSortChanged: (sort) => setState(() => _sort = sort),
+            ),
+            trailing: (context, song, isCurrent) {
               final scheme = Theme.of(context).colorScheme;
-              return SongTile(
-                song: song,
-                onTap: () => ref
-                    .read(playerProvider.notifier)
-                    .playAll(sorted, index: index - 1),
-                onLongPress: () => showSongActions(context, ref, song),
-                trailing: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (song.isFavorite)
-                      Padding(
-                        padding: const EdgeInsets.only(right: 8),
-                        child: Icon(
-                          Icons.favorite_rounded,
-                          size: 15,
-                          color: scheme.tertiary,
-                        ),
+              return Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (isCurrent)
+                    Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: Icon(
+                        Icons.graphic_eq_rounded,
+                        size: 16,
+                        color: scheme.primary,
                       ),
-                    Text(
-                      formatDuration(song.duration),
-                      style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                        color: scheme.onSurfaceVariant,
-                        fontFeatures: const [FontFeature.tabularFigures()],
+                    )
+                  else if (song.isFavorite)
+                    Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: Icon(
+                        Icons.favorite_rounded,
+                        size: 15,
+                        color: scheme.tertiary,
                       ),
                     ),
-                  ],
-                ),
+                  Text(
+                    formatDuration(song.duration),
+                    style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                ],
               );
             },
           ),
