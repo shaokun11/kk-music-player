@@ -47,6 +47,11 @@ final settingsProvider = AsyncNotifierProvider<SettingsNotifier, AppSettings>(
 
 final mediaStoreProvider = Provider<MediaStoreApi>((ref) => MediaStoreApi());
 
+/// 用户「从曲库移除」的歌曲，可在「已移除的歌曲」页面恢复。
+final hiddenSongsProvider = StreamProvider<List<Song>>((ref) {
+  return ref.watch(databaseProvider).watchHiddenSongs();
+});
+
 class ArtworkCache {
   final MediaStoreApi api;
 

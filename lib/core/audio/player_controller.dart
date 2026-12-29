@@ -1,10 +1,8 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:math' as math;
 
 import 'package:just_audio/just_audio.dart';
 import 'package:kk_music/core/audio/audio_handler.dart';
-import 'package:kk_music/core/audio/queue_order.dart';
 import 'package:kk_music/core/db/database.dart';
 import 'package:kk_music/core/providers.dart';
 import 'package:kk_music/core/settings/settings.dart';
@@ -20,6 +18,9 @@ class PlayerState {
   final Duration duration;
   final RepeatMode repeatMode;
   final bool shuffle;
+
+  /// 随机播放时播放器给出的实际播放顺序（源列表索引）；未随机时为空。
+  final List<int> shuffleOrder;
   final bool isLoading;
 
   const PlayerState({
@@ -31,6 +32,7 @@ class PlayerState {
     required this.duration,
     required this.repeatMode,
     required this.shuffle,
+    this.shuffleOrder = const [],
     required this.isLoading,
   });
 
@@ -50,7 +52,29 @@ class PlayerState {
   bool get hasNext => index >= 0 && index + 1 < queue.length;
   bool get hasPrevious => index > 0;
 
-  Song? get nextSong => hasNext ? queue[index + 1] : null;
+  /// 实际播放顺序（源索引）：随机时为播放器给出的顺序，否则为源顺序。
+  List<int> get playOrder =>
+      shuffle && shuffleOrder.length == queue.length && queue.isNotEmpty
+      ? shuffleOrder
+      : [for (var i = 0; i < queue.length; i++) i];
+
+  /// 以当前曲目为起点的实际播放顺序，用于队列展示。
+  List<int> get displayOrder {
+    final order = playOrder;
+    if (order.isEmpty) return const [];
+    final pos = order.indexOf(index);
+    if (pos <= 0) return order;
+    return [...order.skip(pos), ...order.take(pos)];
+  }
+
+  Song? get nextSong {
+    if (!hasQueue) return null;
+    final order = playOrder;
+    final pos = order.indexOf(index);
+    if (pos < 0) return null;
+    if (pos + 1 < order.length) return queue[order[pos + 1]];
+    return repeatMode == RepeatMode.all ? queue[order.first] : null;
+  }
 
   double get progress {
     if (duration.inMilliseconds <= 0) return 0;
@@ -67,6 +91,7 @@ class PlayerState {
     Duration? duration,
     RepeatMode? repeatMode,
     bool? shuffle,
+    List<int>? shuffleOrder,
     bool? isLoading,
   }) => PlayerState(
     queue: queue ?? this.queue,
@@ -77,6 +102,7 @@ class PlayerState {
     duration: duration ?? this.duration,
     repeatMode: repeatMode ?? this.repeatMode,
     shuffle: shuffle ?? this.shuffle,
+    shuffleOrder: shuffleOrder ?? this.shuffleOrder,
     isLoading: isLoading ?? this.isLoading,
   );
 }
@@ -85,7 +111,6 @@ class PlayerNotifier extends Notifier<PlayerState> {
   late final KkAudioHandler _handler;
   late final AppDatabase _db;
 
-  List<Song> _originalOrder = const [];
   final List<StreamSubscription<void>> _subscriptions = [];
 
   @override
@@ -127,6 +152,7 @@ class PlayerNotifier extends Notifier<PlayerState> {
           duration: state.queue[index].duration,
           repeatMode: state.repeatMode,
           shuffle: state.shuffle,
+          shuffleOrder: state.shuffleOrder,
           isLoading: false,
         );
         unawaited(_recordPlay(state.queue[index]));
@@ -155,6 +181,15 @@ class PlayerNotifier extends Notifier<PlayerState> {
       }),
     );
     _subscriptions.add(
+      player.shuffleIndicesStream.listen((indices) {
+        if (indices.length != state.queue.length) return;
+        state = state.copyWith(
+          shuffleOrder: indices,
+          isPlaying: state.isPlaying,
+        );
+      }),
+    );
+    _subscriptions.add(
       player.processingStateStream.listen((processing) {
         final loading =
             processing == ProcessingState.loading ||
@@ -174,7 +209,6 @@ class PlayerNotifier extends Notifier<PlayerState> {
   Future<void> playAll(List<Song> songs, {int index = 0}) async {
     if (songs.isEmpty) return;
     final clamped = index.clamp(0, songs.length - 1);
-    _originalOrder = List.of(songs);
     state = PlayerState(
       queue: songs,
       index: clamped,
@@ -215,15 +249,12 @@ class PlayerNotifier extends Notifier<PlayerState> {
 
   Future<void> next() async {
     if (state.queue.isEmpty) return;
-    if (state.index >= state.queue.length - 1) {
-      if (state.repeatMode == RepeatMode.off) {
-        await _handler.seek(Duration.zero);
-        return;
-      }
-      await _handler.player.seek(Duration.zero, index: 0);
+    final target = _neighbourIndex(1);
+    if (target == null) {
+      await _handler.seek(Duration.zero);
       return;
     }
-    await _handler.player.seekToNext();
+    await _handler.player.seek(Duration.zero, index: target);
   }
 
   Future<void> previous() async {
@@ -232,18 +263,27 @@ class PlayerNotifier extends Notifier<PlayerState> {
       await _handler.seek(Duration.zero);
       return;
     }
-    if (state.index <= 0) {
-      if (state.repeatMode == RepeatMode.all) {
-        await _handler.player.seek(
-          Duration.zero,
-          index: state.queue.length - 1,
-        );
-      } else {
-        await _handler.seek(Duration.zero);
-      }
+    final target = _neighbourIndex(-1);
+    if (target == null) {
+      await _handler.seek(Duration.zero);
       return;
     }
-    await _handler.player.seekToPrevious();
+    await _handler.player.seek(Duration.zero, index: target);
+  }
+
+  /// 用户手动切歌的目标源索引：按实际播放顺序取相邻曲目；
+  /// 列表循环时首尾相接，单曲循环也照常切歌，顺序播放到头则返回 null。
+  int? _neighbourIndex(int offset) {
+    final order = state.displayOrder;
+    if (order.isEmpty) return null;
+    final pos = order.indexOf(state.index);
+    if (pos < 0) return order.first;
+    final target = pos + offset;
+    if (target >= 0 && target < order.length) return order[target];
+    if (_handler.player.loopMode == LoopMode.all) {
+      return offset > 0 ? order.first : order.last;
+    }
+    return null;
   }
 
   Future<void> setRepeatMode(RepeatMode mode) async {
@@ -255,35 +295,22 @@ class PlayerNotifier extends Notifier<PlayerState> {
 
   Future<void> setShuffle(bool enabled) async {
     if (state.shuffle == enabled) return;
-    final current = state.current;
-    List<Song> next;
-    if (enabled) {
-      _originalOrder = List.of(state.queue);
-      next = shuffleKeepingCurrent(state.queue, current, math.Random());
-    } else {
-      next = _originalOrder.isEmpty
-          ? List.of(state.queue)
-          : List.of(_originalOrder);
-    }
-    var nextIndex = current == null
-        ? 0
-        : next.indexWhere((song) => song.path == current.path);
-    if (nextIndex < 0) nextIndex = 0;
+    final player = _handler.player;
     state = PlayerState(
-      queue: next,
-      index: nextIndex,
-      current: next.isEmpty ? null : next[nextIndex],
+      queue: state.queue,
+      index: state.index,
+      current: state.current,
       isPlaying: state.isPlaying,
       position: state.position,
       duration: state.duration,
       repeatMode: state.repeatMode,
       shuffle: enabled,
-      isLoading: true,
+      shuffleOrder: enabled ? state.shuffleOrder : const [],
+      isLoading: state.isLoading,
     );
-    await _handler.loadQueue(next, nextIndex);
-    unawaited(_syncArtwork());
-    if (state.position > Duration.zero) await _handler.seek(state.position);
-    if (state.isPlaying) await _handler.play();
+    // 交给播放器原生的随机模式：不重载播放列表，当前曲目不会中断
+    await player.setShuffleModeEnabled(enabled);
+    if (enabled) await player.shuffle();
     unawaited(_save());
   }
 
@@ -297,8 +324,10 @@ class PlayerNotifier extends Notifier<PlayerState> {
       await playAll([song]);
       return;
     }
-    final queue = List<Song>.from(state.queue)..insert(state.index + 1, song);
-    await _replaceQueue(queue, state.index, preservePosition: true);
+    final at = state.index + 1;
+    final queue = List<Song>.from(state.queue)..insert(at, song);
+    await _handler.player.insertAudioSource(at, _handler.sourceOf(song));
+    _commitQueue(queue);
   }
 
   Future<void> addToQueue(Song song) async {
@@ -307,7 +336,8 @@ class PlayerNotifier extends Notifier<PlayerState> {
       return;
     }
     final queue = List<Song>.from(state.queue)..add(song);
-    await _replaceQueue(queue, state.index, preservePosition: true);
+    await _handler.player.addAudioSource(_handler.sourceOf(song));
+    _commitQueue(queue);
   }
 
   Future<void> removeAt(int index) async {
@@ -317,19 +347,61 @@ class PlayerNotifier extends Notifier<PlayerState> {
       await clearQueue();
       return;
     }
+    // 原地移除：当前曲目继续播放；移除的是当前曲目时，播放器自动接上下一条
     var nextIndex = state.index;
-    var preserve = true;
-    if (index < state.index) {
-      nextIndex -= 1;
-    } else if (index == state.index) {
+    if (index < state.index) nextIndex -= 1;
+    if (index == state.index) {
       nextIndex = nextIndex.clamp(0, queue.length - 1);
-      preserve = false;
+      state = PlayerState(
+        queue: queue,
+        index: nextIndex,
+        current: queue[nextIndex],
+        isPlaying: state.isPlaying,
+        position: Duration.zero,
+        duration: queue[nextIndex].duration,
+        repeatMode: state.repeatMode,
+        shuffle: state.shuffle,
+        shuffleOrder: state.shuffleOrder,
+        isLoading: true,
+      );
+      await _handler.player.removeAudioSourceAt(index);
+    } else {
+      await _handler.player.removeAudioSourceAt(index);
+      _commitQueue(queue, index: nextIndex);
     }
-    await _replaceQueue(queue, nextIndex, preservePosition: preserve);
+    unawaited(_save());
+  }
+
+  /// 从队列中移除指定路径的曲目（被隐藏或删除时调用），尽量不打断播放。
+  Future<void> removeWherePath(String path) async {
+    final indices = [
+      for (var i = 0; i < state.queue.length; i++)
+        if (state.queue[i].path == path) i,
+    ];
+    for (final index in indices.reversed) {
+      await removeAt(index);
+    }
+  }
+
+  /// 原地增删后同步 Dart 侧队列，不打断播放。
+  void _commitQueue(List<Song> queue, {int? index}) {
+    final nextIndex = (index ?? state.index).clamp(0, queue.length - 1);
+    state = PlayerState(
+      queue: queue,
+      index: nextIndex,
+      current: queue.isEmpty ? null : queue[nextIndex],
+      isPlaying: state.isPlaying,
+      position: state.position,
+      duration: state.duration,
+      repeatMode: state.repeatMode,
+      shuffle: state.shuffle,
+      shuffleOrder: state.shuffleOrder,
+      isLoading: state.isLoading,
+    );
+    unawaited(_save());
   }
 
   Future<void> clearQueue() async {
-    _originalOrder = const [];
     state = PlayerState(
       queue: const [],
       index: -1,
@@ -339,41 +411,10 @@ class PlayerNotifier extends Notifier<PlayerState> {
       duration: Duration.zero,
       repeatMode: state.repeatMode,
       shuffle: state.shuffle,
+      shuffleOrder: const [],
       isLoading: false,
     );
     await _handler.stop();
-    unawaited(_save());
-  }
-
-  Future<void> _replaceQueue(
-    List<Song> songs,
-    int index, {
-    required bool preservePosition,
-  }) async {
-    final wasPlaying = state.isPlaying;
-    final previousPosition = state.position;
-    final clamped = songs.isEmpty ? -1 : index.clamp(0, songs.length - 1);
-    state = PlayerState(
-      queue: songs,
-      index: clamped,
-      current: clamped < 0 ? null : songs[clamped],
-      isPlaying: wasPlaying,
-      position: preservePosition ? previousPosition : Duration.zero,
-      duration: clamped < 0 ? Duration.zero : songs[clamped].duration,
-      repeatMode: state.repeatMode,
-      shuffle: state.shuffle,
-      isLoading: true,
-    );
-    if (songs.isEmpty) {
-      await _handler.stop();
-      return;
-    }
-    await _handler.loadQueue(songs, clamped);
-    unawaited(_syncArtwork());
-    if (preservePosition && previousPosition > Duration.zero) {
-      await _handler.seek(previousPosition);
-    }
-    if (wasPlaying) await _handler.play();
     unawaited(_save());
   }
 
@@ -406,7 +447,9 @@ class PlayerNotifier extends Notifier<PlayerState> {
       final paths =
           (data['paths'] as List<dynamic>?)?.cast<String>() ?? const [];
       if (paths.isEmpty) return;
-      final songs = await _db.songsByPaths(paths);
+      final songs = await _db
+          .songsByPaths(paths)
+          .then((list) => list.where((s) => !s.isHidden).toList());
       if (songs.isEmpty) return;
       final index = ((data['index'] as num?)?.toInt() ?? 0).clamp(
         0,
@@ -419,7 +462,6 @@ class PlayerNotifier extends Notifier<PlayerState> {
         (mode) => mode.name == data['repeat'],
         orElse: () => RepeatMode.all,
       );
-      _originalOrder = List.of(songs);
       state = PlayerState(
         queue: songs,
         index: index,
@@ -434,6 +476,10 @@ class PlayerNotifier extends Notifier<PlayerState> {
       await _handler.loadQueue(songs, index);
       unawaited(_syncArtwork());
       await _handler.player.setLoopMode(_loopModeOf(repeat));
+      if (state.shuffle) {
+        await _handler.player.setShuffleModeEnabled(true);
+        await _handler.player.shuffle();
+      }
       if (position > Duration.zero) await _handler.seek(position);
     } catch (_) {
       // ignore: 恢复失败不影响使用

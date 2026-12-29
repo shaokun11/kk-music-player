@@ -11,7 +11,9 @@ import 'package:kk_music/core/providers.dart';
 import 'package:kk_music/core/settings/settings.dart';
 import 'package:kk_music/core/utils/format.dart';
 import 'package:kk_music/core/widgets/artwork.dart';
+import 'package:kk_music/features/lyrics/lyric_tools.dart';
 import 'package:kk_music/features/lyrics/lyrics_view.dart';
+import 'package:kk_music/features/lyrics/particle_field.dart';
 import 'package:kk_music/features/player/queue_sheet.dart';
 
 class PlayerPage extends ConsumerStatefulWidget {
@@ -952,10 +954,118 @@ class _MarqueeTextState extends State<_MarqueeText>
   }
 }
 
+enum _LyricAction { refetch, search, edit, unpin, toggleDisable }
+
+/// 歌词页：按单曲偏好显示歌词 / 粒子动画，右上角提供纠错与开关菜单。
 class _LyricsPane extends ConsumerWidget {
   final Song song;
 
   const _LyricsPane({required this.song});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final pref = ref.watch(lyricPrefProvider(song.path)).asData?.value;
+    final disabled = pref?.disabled ?? false;
+    return Stack(
+      children: [
+        Positioned.fill(
+          child: disabled
+              ? _DisabledLyricsView(song: song)
+              : _LyricsBody(song: song),
+        ),
+        Positioned(
+          top: 4,
+          right: 8,
+          child: PopupMenuButton<_LyricAction>(
+            tooltip: '歌词选项',
+            icon: Icon(
+              Icons.more_horiz_rounded,
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+            ),
+            onSelected: (action) => _handleAction(context, ref, action),
+            itemBuilder: (_) => [
+              const PopupMenuItem(
+                value: _LyricAction.refetch,
+                child: ListTile(
+                  leading: Icon(Icons.refresh_rounded),
+                  title: Text('重新获取歌词'),
+                ),
+              ),
+              const PopupMenuItem(
+                value: _LyricAction.search,
+                child: ListTile(
+                  leading: Icon(Icons.search_rounded),
+                  title: Text('歌词不对？搜索纠正'),
+                ),
+              ),
+              const PopupMenuItem(
+                value: _LyricAction.edit,
+                child: ListTile(
+                  leading: Icon(Icons.edit_outlined),
+                  title: Text('编辑歌词'),
+                ),
+              ),
+              if (pref?.pinnedLyrics?.trim().isNotEmpty ?? false)
+                const PopupMenuItem(
+                  value: _LyricAction.unpin,
+                  child: ListTile(
+                    leading: Icon(Icons.undo_rounded),
+                    title: Text('恢复默认歌词'),
+                  ),
+                ),
+              PopupMenuItem(
+                value: _LyricAction.toggleDisable,
+                child: ListTile(
+                  leading: Icon(
+                    disabled
+                        ? Icons.lyrics_outlined
+                        : Icons.visibility_off_outlined,
+                  ),
+                  title: Text(disabled ? '开启这首歌的歌词' : '不显示这首歌的歌词'),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Future<void> _handleAction(
+    BuildContext context,
+    WidgetRef ref,
+    _LyricAction action,
+  ) async {
+    final repository = ref.read(lyricsRepositoryProvider);
+    switch (action) {
+      case _LyricAction.refetch:
+        await repository.clearCache(song);
+        ref.invalidate(lyricsProvider(song));
+        if (context.mounted) {
+          ScaffoldMessenger.of(context)
+              .showSnackBar(const SnackBar(content: Text('已重新获取歌词')));
+        }
+      case _LyricAction.search:
+        await showLyricSearchSheet(context, ref, song);
+      case _LyricAction.edit:
+        await showLyricEditorDialog(context, ref, song);
+      case _LyricAction.unpin:
+        await repository.unpin(song);
+        ref.invalidate(lyricsProvider(song));
+      case _LyricAction.toggleDisable:
+        final pref = await repository.db.getLyricPref(song.path);
+        await repository.setDisabled(song, !(pref?.disabled ?? false));
+    }
+  }
+}
+
+class _LyricsBody extends ConsumerWidget {
+  final Song song;
+
+  const _LyricsBody({required this.song});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -982,6 +1092,60 @@ class _LyricsPane extends ConsumerWidget {
           showTranslation: settings.showTranslation,
         );
       },
+    );
+  }
+}
+
+/// 对这首歌关闭了歌词：用缓缓上浮的粒子代替歌词。
+class _DisabledLyricsView extends StatelessWidget {
+  final Song song;
+
+  const _DisabledLyricsView({required this.song});
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+    final dark = scheme.brightness == Brightness.dark;
+    return Stack(
+      children: [
+        Positioned.fill(
+          child: ParticleField(
+            color: dark
+                ? scheme.primary.withValues(alpha: 0.9)
+                : scheme.primary,
+            accent: dark ? Colors.white70 : scheme.onSurface,
+          ),
+        ),
+        Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                Icons.lyrics_outlined,
+                size: 40,
+                color: scheme.onSurfaceVariant.withValues(alpha: 0.7),
+              ),
+              const SizedBox(height: 12),
+              Text(
+                '已关闭这首歌的歌词',
+                style: textTheme.titleMedium?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(height: 12),
+              Consumer(
+                builder: (context, ref, _) => FilledButton.tonal(
+                  onPressed: () => ref
+                      .read(lyricsRepositoryProvider)
+                      .setDisabled(song, false),
+                  child: const Text('开启歌词'),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }

@@ -27,6 +27,12 @@ class Songs extends Table {
   IntColumn get playCount => integer().withDefault(const Constant(0))();
   IntColumn get lastPlayedAt => integer().nullable()();
   BoolColumn get isMissing => boolean().withDefault(const Constant(false))();
+
+  /// 用户「从曲库移除」后隐藏：不再出现在任何列表，可在「已移除的歌曲」中恢复。
+  BoolColumn get isHidden => boolean().withDefault(const Constant(false))();
+
+  /// 用户手动添加的文件/文件夹：不受最短时长与排除文件夹规则限制，也不会被标记为丢失。
+  BoolColumn get isManual => boolean().withDefault(const Constant(false))();
 }
 
 class Playlists extends Table {
@@ -65,15 +71,48 @@ class LyricCaches extends Table {
   Set<Column> get primaryKey => {songPath};
 }
 
+/// 单曲歌词偏好：对这首歌关闭歌词 / 用户纠正后固定的歌词。
+@DataClassName('LyricPref')
+class LyricPrefs extends Table {
+  TextColumn get songPath => text()();
+  BoolColumn get disabled => boolean().withDefault(const Constant(false))();
+
+  /// 用户搜索纠正或手动编辑后固定的 LRC 文本；为空时按默认顺序加载。
+  TextColumn get pinnedLyrics => text().nullable()();
+  IntColumn get updatedAt => integer().withDefault(const Constant(0))();
+
+  @override
+  Set<Column> get primaryKey => {songPath};
+}
+
 @DriftDatabase(
-  tables: [Songs, Playlists, PlaylistSongs, PlayHistory, LyricCaches],
+  tables: [
+    Songs,
+    Playlists,
+    PlaylistSongs,
+    PlayHistory,
+    LyricCaches,
+    LyricPrefs,
+  ],
 )
 class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor])
     : super(executor ?? driftDatabase(name: 'kk_music'));
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
+
+  /// 不做旧数据兼容：结构变化时直接重建所有表，曲库会在下次启动时重新扫描。
+  @override
+  MigrationStrategy get migration => MigrationStrategy(
+    onCreate: (m) => m.createAll(),
+    onUpgrade: (m, from, to) async {
+      for (final table in allTables) {
+        await m.deleteTable(table.actualTableName);
+      }
+      await m.createAll();
+    },
+  );
 
   // ------------------------------------------------------------------ songs
 
@@ -82,7 +121,8 @@ class AppDatabase extends _$AppDatabase {
       ..where(
         (t) =>
             (favoritesOnly ? t.isFavorite.equals(true) : const Constant(true)) &
-            t.isMissing.equals(false),
+            t.isMissing.equals(false) &
+            t.isHidden.equals(false),
       )
       ..orderBy([
         (t) => OrderingTerm(expression: t.title),
@@ -93,7 +133,12 @@ class AppDatabase extends _$AppDatabase {
 
   Stream<List<Song>> watchRecentSongs({int limit = 30}) {
     final query = select(songs)
-      ..where((t) => t.lastPlayedAt.isNotNull() & t.isMissing.equals(false))
+      ..where(
+        (t) =>
+            t.lastPlayedAt.isNotNull() &
+            t.isMissing.equals(false) &
+            t.isHidden.equals(false),
+      )
       ..orderBy([
         (t) =>
             OrderingTerm(expression: t.lastPlayedAt, mode: OrderingMode.desc),
@@ -104,7 +149,12 @@ class AppDatabase extends _$AppDatabase {
 
   Stream<List<Song>> watchAlbumSongs(String albumId) {
     final query = select(songs)
-      ..where((t) => t.albumId.equals(albumId) & t.isMissing.equals(false))
+      ..where(
+        (t) =>
+            t.albumId.equals(albumId) &
+            t.isMissing.equals(false) &
+            t.isHidden.equals(false),
+      )
       ..orderBy([
         (t) => OrderingTerm(expression: t.track),
         (t) => OrderingTerm(expression: t.title),
@@ -114,7 +164,12 @@ class AppDatabase extends _$AppDatabase {
 
   Stream<List<Song>> watchArtistSongs(String artist) {
     final query = select(songs)
-      ..where((t) => t.artist.equals(artist) & t.isMissing.equals(false))
+      ..where(
+        (t) =>
+            t.artist.equals(artist) &
+            t.isMissing.equals(false) &
+            t.isHidden.equals(false),
+      )
       ..orderBy([
         (t) => OrderingTerm(expression: t.album),
         (t) => OrderingTerm(expression: t.track),
@@ -125,7 +180,10 @@ class AppDatabase extends _$AppDatabase {
   Stream<List<Song>> watchFolderSongs(String folderPath) {
     final query = select(songs)
       ..where(
-        (t) => t.folderPath.equals(folderPath) & t.isMissing.equals(false),
+        (t) =>
+            t.folderPath.equals(folderPath) &
+            t.isMissing.equals(false) &
+            t.isHidden.equals(false),
       )
       ..orderBy([(t) => OrderingTerm(expression: t.title)]);
     return query.watch();
@@ -140,7 +198,11 @@ class AppDatabase extends _$AppDatabase {
               useColumns: false,
             ),
           ])
-          ..where(playlistSongs.playlistId.equals(playlistId))
+          ..where(
+            playlistSongs.playlistId.equals(playlistId) &
+                songs.isHidden.equals(false) &
+                songs.isMissing.equals(false),
+          )
           ..orderBy([OrderingTerm.asc(playlistSongs.position)]);
     return query.watch().map(
       (rows) => rows.map((row) => row.readTable(songs)).toList(),
@@ -153,7 +215,8 @@ class AppDatabase extends _$AppDatabase {
       ..where(
         (t) =>
             (t.title.like(like) | t.artist.like(like) | t.album.like(like)) &
-            t.isMissing.equals(false),
+            t.isMissing.equals(false) &
+            t.isHidden.equals(false),
       )
       ..orderBy([(t) => OrderingTerm(expression: t.title)])
       ..limit(limit);
@@ -193,7 +256,9 @@ class AppDatabase extends _$AppDatabase {
   }
 
   Future<int> markMissingExcept(Set<String> alivePaths) async {
-    final rows = await select(songs).get();
+    final rows = await (select(
+      songs,
+    )..where((t) => t.isManual.equals(false))).get();
     final missing = rows.where((s) => !alivePaths.contains(s.path)).toList();
     if (missing.isEmpty) return 0;
     for (var i = 0; i < missing.length; i += 400) {
@@ -230,6 +295,82 @@ class AppDatabase extends _$AppDatabase {
       updates: {songs},
     );
   }
+
+  // ------------------------------------------------------------------ hidden / delete
+
+  Stream<List<Song>> watchHiddenSongs() {
+    final query = select(songs)
+      ..where((t) => t.isHidden.equals(true) & t.isMissing.equals(false))
+      ..orderBy([(t) => OrderingTerm(expression: t.title)]);
+    return query.watch();
+  }
+
+  Future<void> setHidden(int songId, bool hidden) async {
+    await (update(songs)..where((t) => t.id.equals(songId))).write(
+      SongsCompanion(isHidden: Value(hidden)),
+    );
+  }
+
+  /// 删除歌曲记录及关联数据（歌单、播放历史、歌词缓存与偏好）。
+  Future<void> deleteSongRecord(Song song) async {
+    await (delete(playlistSongs)..where((t) => t.songId.equals(song.id))).go();
+    await (delete(playHistory)..where((t) => t.songId.equals(song.id))).go();
+    await (delete(
+      lyricCaches,
+    )..where((t) => t.songPath.equals(song.path))).go();
+    await (delete(lyricPrefs)..where((t) => t.songPath.equals(song.path))).go();
+    await (delete(songs)..where((t) => t.id.equals(song.id))).go();
+  }
+
+  // ------------------------------------------------------------------ lyric prefs
+
+  Future<LyricPref?> getLyricPref(String songPath) => (select(
+    lyricPrefs,
+  )..where((t) => t.songPath.equals(songPath))).getSingleOrNull();
+
+  Stream<LyricPref?> watchLyricPref(String songPath) => (select(
+    lyricPrefs,
+  )..where((t) => t.songPath.equals(songPath))).watchSingleOrNull();
+
+  Future<void> setLyricsDisabled(String songPath, bool disabled) async {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    await into(lyricPrefs).insert(
+      LyricPrefsCompanion.insert(
+        songPath: songPath,
+        disabled: Value(disabled),
+        updatedAt: Value(now),
+      ),
+      onConflict: DoUpdate(
+        (old) => LyricPrefsCompanion(
+          disabled: Value(disabled),
+          updatedAt: Value(now),
+        ),
+        target: [lyricPrefs.songPath],
+      ),
+    );
+  }
+
+  /// 固定用户纠正/编辑后的歌词；传 null 取消固定，恢复默认加载顺序。
+  Future<void> pinLyrics(String songPath, String? lyrics) async {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    await into(lyricPrefs).insert(
+      LyricPrefsCompanion.insert(
+        songPath: songPath,
+        pinnedLyrics: Value(lyrics),
+        updatedAt: Value(now),
+      ),
+      onConflict: DoUpdate(
+        (old) => LyricPrefsCompanion(
+          pinnedLyrics: Value(lyrics),
+          updatedAt: Value(now),
+        ),
+        target: [lyricPrefs.songPath],
+      ),
+    );
+  }
+
+  Future<void> deleteLyricCache(String songPath) =>
+      (delete(lyricCaches)..where((t) => t.songPath.equals(songPath))).go();
 
   // ------------------------------------------------------------------ groups
 
@@ -472,6 +613,9 @@ class PlaylistWithCount {
 
 extension SongX on Song {
   Duration get duration => Duration(milliseconds: durationMs);
+
+  /// 歌手字段是否有效（排除空值与 `<unknown>` 这类占位）。
+  bool get hasArtist => !_isUnknown(artist.trim());
 
   String get displayArtist {
     final value = artist.trim();

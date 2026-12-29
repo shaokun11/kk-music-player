@@ -67,6 +67,23 @@ class SettingsPage extends ConsumerWidget {
                 ),
                 const Divider(height: 1, indent: 56),
                 ListTile(
+                  leading: const Icon(Icons.add_circle_outline_rounded),
+                  title: const Text('手动添加音乐'),
+                  subtitle: const Text('不受时长与排除规则限制'),
+                  trailing: Text('${settings.manualFolders.length} 个文件夹'),
+                  onTap: () => context.push('/folders'),
+                ),
+                const Divider(height: 1, indent: 56),
+                ListTile(
+                  leading: const Icon(Icons.visibility_off_outlined),
+                  title: const Text('已移除的歌曲'),
+                  trailing: Text(
+                    '${ref.watch(hiddenSongsProvider).asData?.value.length ?? 0} 首',
+                  ),
+                  onTap: () => context.push('/hidden'),
+                ),
+                const Divider(height: 1, indent: 56),
+                ListTile(
                   leading: const Icon(Icons.manage_search_rounded),
                   title: const Text('扫描与过滤规则'),
                   trailing: const Icon(Icons.chevron_right_rounded),

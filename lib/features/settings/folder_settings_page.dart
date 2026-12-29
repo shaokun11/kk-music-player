@@ -82,6 +82,64 @@ class FolderSettingsPage extends ConsumerWidget {
             label: const Text('添加文件夹'),
           ),
           const SizedBox(height: 28),
+          Text('手动添加', style: textTheme.titleMedium),
+          const SizedBox(height: 4),
+          Text(
+            '手动添加的音乐文件或文件夹不受「最短时长」和「排除文件夹」规则限制。',
+            style: textTheme.bodySmall?.copyWith(
+              color: scheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: 10),
+          if (settings.manualFolders.isNotEmpty)
+            Card(
+              child: Column(
+                children: [
+                  for (var i = 0; i < settings.manualFolders.length; i++) ...[
+                    if (i > 0) const Divider(height: 1, indent: 56),
+                    ListTile(
+                      leading: const Icon(Icons.folder_special_outlined),
+                      title: Text(
+                        _folderName(settings.manualFolders[i]),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      trailing: IconButton(
+                        icon: const Icon(Icons.delete_outline_rounded),
+                        onPressed: () => _removeManualFolder(
+                          context,
+                          ref,
+                          settings.manualFolders[i],
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            )
+          else
+            const SizedBox.shrink(),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(
+                child: FilledButton.tonalIcon(
+                  onPressed: () => _pickManualFiles(context, ref),
+                  icon: const Icon(Icons.music_note_rounded, size: 18),
+                  label: const Text('选择音乐文件'),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: FilledButton.tonalIcon(
+                  onPressed: () => _addManualFolder(context, ref),
+                  icon: const Icon(Icons.drive_folder_upload_rounded, size: 18),
+                  label: const Text('选择文件夹'),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 28),
           Text('排除文件夹', style: textTheme.titleMedium),
           const SizedBox(height: 4),
           Text(
@@ -165,6 +223,53 @@ class FolderSettingsPage extends ConsumerWidget {
         .mutate((current) => current.copyWith(customFolders: folders));
     if (context.mounted) {
       await ref.read(scanProvider.notifier).scan(full: true);
+    }
+  }
+
+  Future<void> _pickManualFiles(BuildContext context, WidgetRef ref) async {
+    final picked = await ref.read(mediaStoreProvider).pickFiles();
+    if (picked.isEmpty) return;
+    await ref.read(scanProvider.notifier).addManualSongs(picked);
+    if (context.mounted) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('已手动添加 ${picked.length} 首音乐')));
+    }
+  }
+
+  Future<void> _addManualFolder(BuildContext context, WidgetRef ref) async {
+    final uri = await ref.read(mediaStoreProvider).pickFolder();
+    if (uri == null || uri.isEmpty) return;
+    final settings = ref.read(settingsProvider).value ?? const AppSettings();
+    final folders = List<String>.from(settings.manualFolders);
+    if (folders.contains(uri)) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(const SnackBar(content: Text('这个文件夹已经添加过了')));
+      }
+      return;
+    }
+    folders.add(uri);
+    await ref
+        .read(settingsProvider.notifier)
+        .mutate((current) => current.copyWith(manualFolders: folders));
+    if (context.mounted) {
+      await ref.read(scanProvider.notifier).scan(full: true);
+    }
+  }
+
+  Future<void> _removeManualFolder(
+    BuildContext context,
+    WidgetRef ref,
+    String uri,
+  ) async {
+    final settings = ref.read(settingsProvider).value ?? const AppSettings();
+    final folders = List<String>.from(settings.manualFolders)..remove(uri);
+    await ref
+        .read(settingsProvider.notifier)
+        .mutate((current) => current.copyWith(manualFolders: folders));
+    if (context.mounted) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('已移除手动文件夹，重新扫描后生效')));
     }
   }
 

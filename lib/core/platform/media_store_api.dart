@@ -98,8 +98,29 @@ class MediaStoreApi {
   Future<String?> pickFolder({String? initialPath}) =>
       _invoke<String>('pickTree', {'initialPath': initialPath ?? ''});
 
-  Future<List<ScannedSong>> scanFolder(String treeUri) async =>
-      _parse(await _invoke<List<dynamic>>('scanTree', {'uri': treeUri}));
+  /// 扫描已授权的文件夹。[resolveMediaStore] 为 true 时优先返回 MediaStore 记录，
+  /// 避免手动添加的文件夹与扫描结果产生重复曲目。
+  Future<List<ScannedSong>> scanFolder(
+    String treeUri, {
+    bool resolveMediaStore = false,
+  }) async => _parse(
+    await _invoke<List<dynamic>>('scanTree', {
+      'uri': treeUri,
+      'resolveMediaStore': resolveMediaStore,
+    }),
+  );
+
+  /// 手动选择一个或多个音频文件（系统文件选择器，可多选）。
+  Future<List<ScannedSong>> pickFiles() async =>
+      _parse(await _invoke<List<dynamic>>('pickFiles'));
+
+  /// 删除歌曲文件。返回 deleted / cancelled / failed。
+  Future<String> deleteSong({
+    required String uri,
+    required String path,
+  }) async =>
+      await _invoke<String>('deleteSong', {'uri': uri, 'path': path}) ??
+      'failed';
 
   Future<Uint8List?> readRange({
     required String uri,

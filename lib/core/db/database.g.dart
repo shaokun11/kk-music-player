@@ -248,6 +248,36 @@ class $SongsTable extends Songs with TableInfo<$SongsTable, Song> {
     ),
     defaultValue: const Constant(false),
   );
+  static const VerificationMeta _isHiddenMeta = const VerificationMeta(
+    'isHidden',
+  );
+  @override
+  late final GeneratedColumn<bool> isHidden = GeneratedColumn<bool>(
+    'is_hidden',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("is_hidden" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _isManualMeta = const VerificationMeta(
+    'isManual',
+  );
+  @override
+  late final GeneratedColumn<bool> isManual = GeneratedColumn<bool>(
+    'is_manual',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("is_manual" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -271,6 +301,8 @@ class $SongsTable extends Songs with TableInfo<$SongsTable, Song> {
     playCount,
     lastPlayedAt,
     isMissing,
+    isHidden,
+    isManual,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -422,6 +454,18 @@ class $SongsTable extends Songs with TableInfo<$SongsTable, Song> {
         isMissing.isAcceptableOrUnknown(data['is_missing']!, _isMissingMeta),
       );
     }
+    if (data.containsKey('is_hidden')) {
+      context.handle(
+        _isHiddenMeta,
+        isHidden.isAcceptableOrUnknown(data['is_hidden']!, _isHiddenMeta),
+      );
+    }
+    if (data.containsKey('is_manual')) {
+      context.handle(
+        _isManualMeta,
+        isManual.isAcceptableOrUnknown(data['is_manual']!, _isManualMeta),
+      );
+    }
     return context;
   }
 
@@ -515,6 +559,14 @@ class $SongsTable extends Songs with TableInfo<$SongsTable, Song> {
         DriftSqlType.bool,
         data['${effectivePrefix}is_missing'],
       )!,
+      isHidden: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}is_hidden'],
+      )!,
+      isManual: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}is_manual'],
+      )!,
     );
   }
 
@@ -546,6 +598,12 @@ class Song extends DataClass implements Insertable<Song> {
   final int playCount;
   final int? lastPlayedAt;
   final bool isMissing;
+
+  /// 用户「从曲库移除」后隐藏：不再出现在任何列表，可在「已移除的歌曲」中恢复。
+  final bool isHidden;
+
+  /// 用户手动添加的文件/文件夹：不受最短时长与排除文件夹规则限制，也不会被标记为丢失。
+  final bool isManual;
   const Song({
     required this.id,
     required this.path,
@@ -568,6 +626,8 @@ class Song extends DataClass implements Insertable<Song> {
     required this.playCount,
     this.lastPlayedAt,
     required this.isMissing,
+    required this.isHidden,
+    required this.isManual,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -595,6 +655,8 @@ class Song extends DataClass implements Insertable<Song> {
       map['last_played_at'] = Variable<int>(lastPlayedAt);
     }
     map['is_missing'] = Variable<bool>(isMissing);
+    map['is_hidden'] = Variable<bool>(isHidden);
+    map['is_manual'] = Variable<bool>(isManual);
     return map;
   }
 
@@ -623,6 +685,8 @@ class Song extends DataClass implements Insertable<Song> {
           ? const Value.absent()
           : Value(lastPlayedAt),
       isMissing: Value(isMissing),
+      isHidden: Value(isHidden),
+      isManual: Value(isManual),
     );
   }
 
@@ -653,6 +717,8 @@ class Song extends DataClass implements Insertable<Song> {
       playCount: serializer.fromJson<int>(json['playCount']),
       lastPlayedAt: serializer.fromJson<int?>(json['lastPlayedAt']),
       isMissing: serializer.fromJson<bool>(json['isMissing']),
+      isHidden: serializer.fromJson<bool>(json['isHidden']),
+      isManual: serializer.fromJson<bool>(json['isManual']),
     );
   }
   @override
@@ -680,6 +746,8 @@ class Song extends DataClass implements Insertable<Song> {
       'playCount': serializer.toJson<int>(playCount),
       'lastPlayedAt': serializer.toJson<int?>(lastPlayedAt),
       'isMissing': serializer.toJson<bool>(isMissing),
+      'isHidden': serializer.toJson<bool>(isHidden),
+      'isManual': serializer.toJson<bool>(isManual),
     };
   }
 
@@ -705,6 +773,8 @@ class Song extends DataClass implements Insertable<Song> {
     int? playCount,
     Value<int?> lastPlayedAt = const Value.absent(),
     bool? isMissing,
+    bool? isHidden,
+    bool? isManual,
   }) => Song(
     id: id ?? this.id,
     path: path ?? this.path,
@@ -727,6 +797,8 @@ class Song extends DataClass implements Insertable<Song> {
     playCount: playCount ?? this.playCount,
     lastPlayedAt: lastPlayedAt.present ? lastPlayedAt.value : this.lastPlayedAt,
     isMissing: isMissing ?? this.isMissing,
+    isHidden: isHidden ?? this.isHidden,
+    isManual: isManual ?? this.isManual,
   );
   Song copyWithCompanion(SongsCompanion data) {
     return Song(
@@ -763,6 +835,8 @@ class Song extends DataClass implements Insertable<Song> {
           ? data.lastPlayedAt.value
           : this.lastPlayedAt,
       isMissing: data.isMissing.present ? data.isMissing.value : this.isMissing,
+      isHidden: data.isHidden.present ? data.isHidden.value : this.isHidden,
+      isManual: data.isManual.present ? data.isManual.value : this.isManual,
     );
   }
 
@@ -789,7 +863,9 @@ class Song extends DataClass implements Insertable<Song> {
           ..write('isFavorite: $isFavorite, ')
           ..write('playCount: $playCount, ')
           ..write('lastPlayedAt: $lastPlayedAt, ')
-          ..write('isMissing: $isMissing')
+          ..write('isMissing: $isMissing, ')
+          ..write('isHidden: $isHidden, ')
+          ..write('isManual: $isManual')
           ..write(')'))
         .toString();
   }
@@ -817,6 +893,8 @@ class Song extends DataClass implements Insertable<Song> {
     playCount,
     lastPlayedAt,
     isMissing,
+    isHidden,
+    isManual,
   ]);
   @override
   bool operator ==(Object other) =>
@@ -842,7 +920,9 @@ class Song extends DataClass implements Insertable<Song> {
           other.isFavorite == this.isFavorite &&
           other.playCount == this.playCount &&
           other.lastPlayedAt == this.lastPlayedAt &&
-          other.isMissing == this.isMissing);
+          other.isMissing == this.isMissing &&
+          other.isHidden == this.isHidden &&
+          other.isManual == this.isManual);
 }
 
 class SongsCompanion extends UpdateCompanion<Song> {
@@ -867,6 +947,8 @@ class SongsCompanion extends UpdateCompanion<Song> {
   final Value<int> playCount;
   final Value<int?> lastPlayedAt;
   final Value<bool> isMissing;
+  final Value<bool> isHidden;
+  final Value<bool> isManual;
   const SongsCompanion({
     this.id = const Value.absent(),
     this.path = const Value.absent(),
@@ -889,6 +971,8 @@ class SongsCompanion extends UpdateCompanion<Song> {
     this.playCount = const Value.absent(),
     this.lastPlayedAt = const Value.absent(),
     this.isMissing = const Value.absent(),
+    this.isHidden = const Value.absent(),
+    this.isManual = const Value.absent(),
   });
   SongsCompanion.insert({
     this.id = const Value.absent(),
@@ -912,6 +996,8 @@ class SongsCompanion extends UpdateCompanion<Song> {
     this.playCount = const Value.absent(),
     this.lastPlayedAt = const Value.absent(),
     this.isMissing = const Value.absent(),
+    this.isHidden = const Value.absent(),
+    this.isManual = const Value.absent(),
   }) : path = Value(path),
        uri = Value(uri),
        title = Value(title);
@@ -937,6 +1023,8 @@ class SongsCompanion extends UpdateCompanion<Song> {
     Expression<int>? playCount,
     Expression<int>? lastPlayedAt,
     Expression<bool>? isMissing,
+    Expression<bool>? isHidden,
+    Expression<bool>? isManual,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -960,6 +1048,8 @@ class SongsCompanion extends UpdateCompanion<Song> {
       if (playCount != null) 'play_count': playCount,
       if (lastPlayedAt != null) 'last_played_at': lastPlayedAt,
       if (isMissing != null) 'is_missing': isMissing,
+      if (isHidden != null) 'is_hidden': isHidden,
+      if (isManual != null) 'is_manual': isManual,
     });
   }
 
@@ -985,6 +1075,8 @@ class SongsCompanion extends UpdateCompanion<Song> {
     Value<int>? playCount,
     Value<int?>? lastPlayedAt,
     Value<bool>? isMissing,
+    Value<bool>? isHidden,
+    Value<bool>? isManual,
   }) {
     return SongsCompanion(
       id: id ?? this.id,
@@ -1008,6 +1100,8 @@ class SongsCompanion extends UpdateCompanion<Song> {
       playCount: playCount ?? this.playCount,
       lastPlayedAt: lastPlayedAt ?? this.lastPlayedAt,
       isMissing: isMissing ?? this.isMissing,
+      isHidden: isHidden ?? this.isHidden,
+      isManual: isManual ?? this.isManual,
     );
   }
 
@@ -1077,6 +1171,12 @@ class SongsCompanion extends UpdateCompanion<Song> {
     if (isMissing.present) {
       map['is_missing'] = Variable<bool>(isMissing.value);
     }
+    if (isHidden.present) {
+      map['is_hidden'] = Variable<bool>(isHidden.value);
+    }
+    if (isManual.present) {
+      map['is_manual'] = Variable<bool>(isManual.value);
+    }
     return map;
   }
 
@@ -1103,7 +1203,9 @@ class SongsCompanion extends UpdateCompanion<Song> {
           ..write('isFavorite: $isFavorite, ')
           ..write('playCount: $playCount, ')
           ..write('lastPlayedAt: $lastPlayedAt, ')
-          ..write('isMissing: $isMissing')
+          ..write('isMissing: $isMissing, ')
+          ..write('isHidden: $isHidden, ')
+          ..write('isManual: $isManual')
           ..write(')'))
         .toString();
   }
@@ -2335,6 +2437,333 @@ class LyricCachesCompanion extends UpdateCompanion<LyricCacheEntry> {
   }
 }
 
+class $LyricPrefsTable extends LyricPrefs
+    with TableInfo<$LyricPrefsTable, LyricPref> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $LyricPrefsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _songPathMeta = const VerificationMeta(
+    'songPath',
+  );
+  @override
+  late final GeneratedColumn<String> songPath = GeneratedColumn<String>(
+    'song_path',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _disabledMeta = const VerificationMeta(
+    'disabled',
+  );
+  @override
+  late final GeneratedColumn<bool> disabled = GeneratedColumn<bool>(
+    'disabled',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("disabled" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _pinnedLyricsMeta = const VerificationMeta(
+    'pinnedLyrics',
+  );
+  @override
+  late final GeneratedColumn<String> pinnedLyrics = GeneratedColumn<String>(
+    'pinned_lyrics',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<int> updatedAt = GeneratedColumn<int>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    songPath,
+    disabled,
+    pinnedLyrics,
+    updatedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'lyric_prefs';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<LyricPref> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('song_path')) {
+      context.handle(
+        _songPathMeta,
+        songPath.isAcceptableOrUnknown(data['song_path']!, _songPathMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_songPathMeta);
+    }
+    if (data.containsKey('disabled')) {
+      context.handle(
+        _disabledMeta,
+        disabled.isAcceptableOrUnknown(data['disabled']!, _disabledMeta),
+      );
+    }
+    if (data.containsKey('pinned_lyrics')) {
+      context.handle(
+        _pinnedLyricsMeta,
+        pinnedLyrics.isAcceptableOrUnknown(
+          data['pinned_lyrics']!,
+          _pinnedLyricsMeta,
+        ),
+      );
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {songPath};
+  @override
+  LyricPref map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return LyricPref(
+      songPath: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}song_path'],
+      )!,
+      disabled: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}disabled'],
+      )!,
+      pinnedLyrics: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}pinned_lyrics'],
+      ),
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}updated_at'],
+      )!,
+    );
+  }
+
+  @override
+  $LyricPrefsTable createAlias(String alias) {
+    return $LyricPrefsTable(attachedDatabase, alias);
+  }
+}
+
+class LyricPref extends DataClass implements Insertable<LyricPref> {
+  final String songPath;
+  final bool disabled;
+
+  /// 用户搜索纠正或手动编辑后固定的 LRC 文本；为空时按默认顺序加载。
+  final String? pinnedLyrics;
+  final int updatedAt;
+  const LyricPref({
+    required this.songPath,
+    required this.disabled,
+    this.pinnedLyrics,
+    required this.updatedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['song_path'] = Variable<String>(songPath);
+    map['disabled'] = Variable<bool>(disabled);
+    if (!nullToAbsent || pinnedLyrics != null) {
+      map['pinned_lyrics'] = Variable<String>(pinnedLyrics);
+    }
+    map['updated_at'] = Variable<int>(updatedAt);
+    return map;
+  }
+
+  LyricPrefsCompanion toCompanion(bool nullToAbsent) {
+    return LyricPrefsCompanion(
+      songPath: Value(songPath),
+      disabled: Value(disabled),
+      pinnedLyrics: pinnedLyrics == null && nullToAbsent
+          ? const Value.absent()
+          : Value(pinnedLyrics),
+      updatedAt: Value(updatedAt),
+    );
+  }
+
+  factory LyricPref.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return LyricPref(
+      songPath: serializer.fromJson<String>(json['songPath']),
+      disabled: serializer.fromJson<bool>(json['disabled']),
+      pinnedLyrics: serializer.fromJson<String?>(json['pinnedLyrics']),
+      updatedAt: serializer.fromJson<int>(json['updatedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'songPath': serializer.toJson<String>(songPath),
+      'disabled': serializer.toJson<bool>(disabled),
+      'pinnedLyrics': serializer.toJson<String?>(pinnedLyrics),
+      'updatedAt': serializer.toJson<int>(updatedAt),
+    };
+  }
+
+  LyricPref copyWith({
+    String? songPath,
+    bool? disabled,
+    Value<String?> pinnedLyrics = const Value.absent(),
+    int? updatedAt,
+  }) => LyricPref(
+    songPath: songPath ?? this.songPath,
+    disabled: disabled ?? this.disabled,
+    pinnedLyrics: pinnedLyrics.present ? pinnedLyrics.value : this.pinnedLyrics,
+    updatedAt: updatedAt ?? this.updatedAt,
+  );
+  LyricPref copyWithCompanion(LyricPrefsCompanion data) {
+    return LyricPref(
+      songPath: data.songPath.present ? data.songPath.value : this.songPath,
+      disabled: data.disabled.present ? data.disabled.value : this.disabled,
+      pinnedLyrics: data.pinnedLyrics.present
+          ? data.pinnedLyrics.value
+          : this.pinnedLyrics,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LyricPref(')
+          ..write('songPath: $songPath, ')
+          ..write('disabled: $disabled, ')
+          ..write('pinnedLyrics: $pinnedLyrics, ')
+          ..write('updatedAt: $updatedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(songPath, disabled, pinnedLyrics, updatedAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is LyricPref &&
+          other.songPath == this.songPath &&
+          other.disabled == this.disabled &&
+          other.pinnedLyrics == this.pinnedLyrics &&
+          other.updatedAt == this.updatedAt);
+}
+
+class LyricPrefsCompanion extends UpdateCompanion<LyricPref> {
+  final Value<String> songPath;
+  final Value<bool> disabled;
+  final Value<String?> pinnedLyrics;
+  final Value<int> updatedAt;
+  final Value<int> rowid;
+  const LyricPrefsCompanion({
+    this.songPath = const Value.absent(),
+    this.disabled = const Value.absent(),
+    this.pinnedLyrics = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  LyricPrefsCompanion.insert({
+    required String songPath,
+    this.disabled = const Value.absent(),
+    this.pinnedLyrics = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : songPath = Value(songPath);
+  static Insertable<LyricPref> custom({
+    Expression<String>? songPath,
+    Expression<bool>? disabled,
+    Expression<String>? pinnedLyrics,
+    Expression<int>? updatedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (songPath != null) 'song_path': songPath,
+      if (disabled != null) 'disabled': disabled,
+      if (pinnedLyrics != null) 'pinned_lyrics': pinnedLyrics,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  LyricPrefsCompanion copyWith({
+    Value<String>? songPath,
+    Value<bool>? disabled,
+    Value<String?>? pinnedLyrics,
+    Value<int>? updatedAt,
+    Value<int>? rowid,
+  }) {
+    return LyricPrefsCompanion(
+      songPath: songPath ?? this.songPath,
+      disabled: disabled ?? this.disabled,
+      pinnedLyrics: pinnedLyrics ?? this.pinnedLyrics,
+      updatedAt: updatedAt ?? this.updatedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (songPath.present) {
+      map['song_path'] = Variable<String>(songPath.value);
+    }
+    if (disabled.present) {
+      map['disabled'] = Variable<bool>(disabled.value);
+    }
+    if (pinnedLyrics.present) {
+      map['pinned_lyrics'] = Variable<String>(pinnedLyrics.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<int>(updatedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LyricPrefsCompanion(')
+          ..write('songPath: $songPath, ')
+          ..write('disabled: $disabled, ')
+          ..write('pinnedLyrics: $pinnedLyrics, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -2343,6 +2772,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $PlaylistSongsTable playlistSongs = $PlaylistSongsTable(this);
   late final $PlayHistoryTable playHistory = $PlayHistoryTable(this);
   late final $LyricCachesTable lyricCaches = $LyricCachesTable(this);
+  late final $LyricPrefsTable lyricPrefs = $LyricPrefsTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -2353,6 +2783,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     playlistSongs,
     playHistory,
     lyricCaches,
+    lyricPrefs,
   ];
 }
 
@@ -2378,6 +2809,8 @@ typedef $$SongsTableCreateCompanionBuilder = SongsCompanion Function({
   Value<int> playCount,
   Value<int?> lastPlayedAt,
   Value<bool> isMissing,
+  Value<bool> isHidden,
+  Value<bool> isManual,
 });
 typedef $$SongsTableUpdateCompanionBuilder = SongsCompanion Function({
   Value<int> id,
@@ -2401,6 +2834,8 @@ typedef $$SongsTableUpdateCompanionBuilder = SongsCompanion Function({
   Value<int> playCount,
   Value<int?> lastPlayedAt,
   Value<bool> isMissing,
+  Value<bool> isHidden,
+  Value<bool> isManual,
 });
 
 final class $$SongsTableReferences
@@ -2554,6 +2989,16 @@ class $$SongsTableFilterComposer extends Composer<_$AppDatabase, $SongsTable> {
 
   ColumnFilters<bool> get isMissing => $composableBuilder(
     column: $table.isMissing,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get isHidden => $composableBuilder(
+    column: $table.isHidden,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get isManual => $composableBuilder(
+    column: $table.isManual,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -2721,6 +3166,16 @@ class $$SongsTableOrderingComposer
     column: $table.isMissing,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<bool> get isHidden => $composableBuilder(
+    column: $table.isHidden,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get isManual => $composableBuilder(
+    column: $table.isManual,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$SongsTableAnnotationComposer
@@ -2806,6 +3261,12 @@ class $$SongsTableAnnotationComposer
 
   GeneratedColumn<bool> get isMissing =>
       $composableBuilder(column: $table.isMissing, builder: (column) => column);
+
+  GeneratedColumn<bool> get isHidden =>
+      $composableBuilder(column: $table.isHidden, builder: (column) => column);
+
+  GeneratedColumn<bool> get isManual =>
+      $composableBuilder(column: $table.isManual, builder: (column) => column);
 
   Expression<T> playlistSongsRefs<T extends Object>(
     Expression<T> Function($$PlaylistSongsTableAnnotationComposer a) f,
@@ -2907,6 +3368,8 @@ class $$SongsTableTableManager
                 Value<int> playCount = const Value.absent(),
                 Value<int?> lastPlayedAt = const Value.absent(),
                 Value<bool> isMissing = const Value.absent(),
+                Value<bool> isHidden = const Value.absent(),
+                Value<bool> isManual = const Value.absent(),
               }) => SongsCompanion(
                 id: id,
                 path: path,
@@ -2929,6 +3392,8 @@ class $$SongsTableTableManager
                 playCount: playCount,
                 lastPlayedAt: lastPlayedAt,
                 isMissing: isMissing,
+                isHidden: isHidden,
+                isManual: isManual,
               ),
           createCompanionCallback:
               ({
@@ -2953,6 +3418,8 @@ class $$SongsTableTableManager
                 Value<int> playCount = const Value.absent(),
                 Value<int?> lastPlayedAt = const Value.absent(),
                 Value<bool> isMissing = const Value.absent(),
+                Value<bool> isHidden = const Value.absent(),
+                Value<bool> isManual = const Value.absent(),
               }) => SongsCompanion.insert(
                 id: id,
                 path: path,
@@ -2975,6 +3442,8 @@ class $$SongsTableTableManager
                 playCount: playCount,
                 lastPlayedAt: lastPlayedAt,
                 isMissing: isMissing,
+                isHidden: isHidden,
+                isManual: isManual,
               ),
           withReferenceMapper: (p0) => p0
               .map(
@@ -4200,6 +4669,193 @@ typedef $$LyricCachesTableProcessedTableManager =
       LyricCacheEntry,
       PrefetchHooks Function()
     >;
+typedef $$LyricPrefsTableCreateCompanionBuilder = LyricPrefsCompanion Function({
+  required String songPath,
+  Value<bool> disabled,
+  Value<String?> pinnedLyrics,
+  Value<int> updatedAt,
+  Value<int> rowid,
+});
+typedef $$LyricPrefsTableUpdateCompanionBuilder = LyricPrefsCompanion Function({
+  Value<String> songPath,
+  Value<bool> disabled,
+  Value<String?> pinnedLyrics,
+  Value<int> updatedAt,
+  Value<int> rowid,
+});
+
+class $$LyricPrefsTableFilterComposer
+    extends Composer<_$AppDatabase, $LyricPrefsTable> {
+  $$LyricPrefsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get songPath => $composableBuilder(
+    column: $table.songPath,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get disabled => $composableBuilder(
+    column: $table.disabled,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get pinnedLyrics => $composableBuilder(
+    column: $table.pinnedLyrics,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$LyricPrefsTableOrderingComposer
+    extends Composer<_$AppDatabase, $LyricPrefsTable> {
+  $$LyricPrefsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get songPath => $composableBuilder(
+    column: $table.songPath,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get disabled => $composableBuilder(
+    column: $table.disabled,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get pinnedLyrics => $composableBuilder(
+    column: $table.pinnedLyrics,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$LyricPrefsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $LyricPrefsTable> {
+  $$LyricPrefsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get songPath =>
+      $composableBuilder(column: $table.songPath, builder: (column) => column);
+
+  GeneratedColumn<bool> get disabled =>
+      $composableBuilder(column: $table.disabled, builder: (column) => column);
+
+  GeneratedColumn<String> get pinnedLyrics => $composableBuilder(
+    column: $table.pinnedLyrics,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+}
+
+class $$LyricPrefsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $LyricPrefsTable,
+          LyricPref,
+          $$LyricPrefsTableFilterComposer,
+          $$LyricPrefsTableOrderingComposer,
+          $$LyricPrefsTableAnnotationComposer,
+          $$LyricPrefsTableCreateCompanionBuilder,
+          $$LyricPrefsTableUpdateCompanionBuilder,
+          (
+            LyricPref,
+            BaseReferences<_$AppDatabase, $LyricPrefsTable, LyricPref>,
+          ),
+          LyricPref,
+          PrefetchHooks Function()
+        > {
+  $$LyricPrefsTableTableManager(_$AppDatabase db, $LyricPrefsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$LyricPrefsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$LyricPrefsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$LyricPrefsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> songPath = const Value.absent(),
+                Value<bool> disabled = const Value.absent(),
+                Value<String?> pinnedLyrics = const Value.absent(),
+                Value<int> updatedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => LyricPrefsCompanion(
+                songPath: songPath,
+                disabled: disabled,
+                pinnedLyrics: pinnedLyrics,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String songPath,
+                Value<bool> disabled = const Value.absent(),
+                Value<String?> pinnedLyrics = const Value.absent(),
+                Value<int> updatedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => LyricPrefsCompanion.insert(
+                songPath: songPath,
+                disabled: disabled,
+                pinnedLyrics: pinnedLyrics,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$LyricPrefsTable, LyricPref>(table),
+                  BaseReferences<_$AppDatabase, $LyricPrefsTable, LyricPref>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$LyricPrefsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $LyricPrefsTable,
+      LyricPref,
+      $$LyricPrefsTableFilterComposer,
+      $$LyricPrefsTableOrderingComposer,
+      $$LyricPrefsTableAnnotationComposer,
+      $$LyricPrefsTableCreateCompanionBuilder,
+      $$LyricPrefsTableUpdateCompanionBuilder,
+      (LyricPref, BaseReferences<_$AppDatabase, $LyricPrefsTable, LyricPref>),
+      LyricPref,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -4214,4 +4870,6 @@ class $AppDatabaseManager {
       $$PlayHistoryTableTableManager(_db, _db.playHistory);
   $$LyricCachesTableTableManager get lyricCaches =>
       $$LyricCachesTableTableManager(_db, _db.lyricCaches);
+  $$LyricPrefsTableTableManager get lyricPrefs =>
+      $$LyricPrefsTableTableManager(_db, _db.lyricPrefs);
 }

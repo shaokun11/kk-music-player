@@ -16,9 +16,11 @@ Future<void> showSongActions(
 }) {
   return showModalBottomSheet<void>(
     context: context,
+    isScrollControlled: true,
     showDragHandle: true,
-    builder: (sheetContext) =>
-        _SongActionsSheet(song: song, onRemoved: onRemoved),
+    builder: (sheetContext) => SingleChildScrollView(
+      child: _SongActionsSheet(song: song, onRemoved: onRemoved),
+    ),
   );
 }
 
@@ -107,6 +109,26 @@ class _SongActionsSheet extends ConsumerWidget {
               showPlaylistPicker(context, ref, song);
             },
           ),
+          ListTile(
+            leading: const Icon(Icons.visibility_off_outlined),
+            title: const Text('从曲库移除'),
+            subtitle: const Text('不再出现在列表中，可在「设置 → 已移除的歌曲」恢复'),
+            onTap: () async {
+              // 先执行再关面板：面板的 context 在 pop 后会失效
+              await hideSongFromLibrary(context, ref, song);
+              if (context.mounted) Navigator.of(context).pop();
+            },
+          ),
+          ListTile(
+            leading: Icon(Icons.delete_outline_rounded, color: scheme.error),
+            title: Text('删除音乐文件', style: TextStyle(color: scheme.error)),
+            subtitle: const Text('同时删除设备上的音乐文件，不可恢复'),
+            onTap: () async {
+              // 对话框叠在面板上方，确认后再关面板
+              await deleteSongFile(context, ref, song);
+              if (context.mounted) Navigator.of(context).pop();
+            },
+          ),
           if (song.albumId.isNotEmpty)
             ListTile(
               leading: const Icon(Icons.album_rounded),
@@ -116,10 +138,10 @@ class _SongActionsSheet extends ConsumerWidget {
                 AlbumDetailPage.push(context, song.albumId, song.displayAlbum);
               },
             ),
-          if (song.artist.trim().isNotEmpty)
+          if (song.hasArtist)
             ListTile(
               leading: const Icon(Icons.person_rounded),
-              title: Text('查看歌手「${song.artist}」'),
+              title: Text('查看歌手「${song.displayArtist}」'),
               onTap: () {
                 Navigator.of(context).pop();
                 ArtistDetailPage.push(context, song.artist);
@@ -238,4 +260,75 @@ Future<String?> promptPlaylistName(BuildContext context) {
       ],
     ),
   );
+}
+
+/// 从曲库移除（隐藏）：列表中不再显示，可随时在「已移除的歌曲」中恢复。
+Future<void> hideSongFromLibrary(
+  BuildContext context,
+  WidgetRef ref,
+  Song song,
+) async {
+  final db = ref.read(databaseProvider);
+  await db.setHidden(song.id, true);
+  await ref.read(playerProvider.notifier).removeWherePath(song.path);
+  if (!context.mounted) return;
+  ScaffoldMessenger.of(context).showSnackBar(
+    SnackBar(
+      content: Text('已从曲库移除「${song.displayTitle}」'),
+      action: SnackBarAction(
+        label: '撤销',
+        onPressed: () => db.setHidden(song.id, false),
+      ),
+    ),
+  );
+}
+
+/// 删除音乐文件（连同磁盘文件），需要用户确认；系统会再弹一次删除确认。
+Future<void> deleteSongFile(
+  BuildContext context,
+  WidgetRef ref,
+  Song song,
+) async {
+  final confirmed = await showDialog<bool>(
+    context: context,
+    builder: (dialogContext) => AlertDialog(
+      title: const Text('删除音乐文件？'),
+      content: Text('将同时删除设备上的「${song.displayTitle}」，此操作不可恢复。'),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(dialogContext).pop(false),
+          child: const Text('取消'),
+        ),
+        FilledButton(
+          style: FilledButton.styleFrom(
+            backgroundColor: Theme.of(dialogContext).colorScheme.error,
+            foregroundColor: Theme.of(dialogContext).colorScheme.onError,
+          ),
+          onPressed: () => Navigator.of(dialogContext).pop(true),
+          child: const Text('删除'),
+        ),
+      ],
+    ),
+  );
+  if (confirmed != true || !context.mounted) return;
+
+  final status = await ref
+      .read(mediaStoreProvider)
+      .deleteSong(uri: song.uri, path: song.path);
+  if (!context.mounted) return;
+  final messenger = ScaffoldMessenger.of(context);
+  switch (status) {
+    case 'deleted':
+      await ref.read(databaseProvider).deleteSongRecord(song);
+      await ref.read(playerProvider.notifier).removeWherePath(song.path);
+      messenger.showSnackBar(
+        SnackBar(content: Text('已删除「${song.displayTitle}」')),
+      );
+    case 'cancelled':
+      messenger.showSnackBar(const SnackBar(content: Text('已取消删除')));
+    default:
+      messenger.showSnackBar(
+        const SnackBar(content: Text('删除失败：请先在「自定义文件夹」中重新授权该目录（需要写权限）')),
+      );
+  }
 }

@@ -62,8 +62,10 @@ class QueueSheet extends ConsumerWidget {
               child: ListView.builder(
                 controller: controller,
                 padding: const EdgeInsets.only(bottom: 24),
-                itemCount: player.queue.length,
-                itemBuilder: (context, index) {
+                // 按实际播放顺序展示（随机时以当前曲目为起点），操作仍使用源索引
+                itemCount: player.displayOrder.length,
+                itemBuilder: (context, position) {
+                  final index = player.displayOrder[position];
                   final song = player.queue[index];
                   final active = index == player.index;
                   return ListTile(

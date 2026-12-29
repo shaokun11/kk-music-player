@@ -5,6 +5,7 @@ import android.app.Activity
 import android.content.ContentUris
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.database.Cursor
 import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Build
@@ -28,6 +29,8 @@ class MainActivity : AudioServiceActivity() {
     companion object {
         private const val CHANNEL = "kk_music/media_store"
         private const val REQ_PICK_TREE = 9101
+        private const val REQ_PICK_FILES = 9102
+        private const val REQ_DELETE = 9103
         private val AUDIO_EXTENSIONS = setOf("mp3", "m4a", "aac", "flac", "wav", "ogg", "opus")
         private val LYRIC_EXTENSIONS = setOf("lrc", "txt")
     }
@@ -35,6 +38,8 @@ class MainActivity : AudioServiceActivity() {
     private val mainHandler = Handler(Looper.getMainLooper())
     private val executor = Executors.newSingleThreadExecutor()
     private var pendingTreeResult: MethodChannel.Result? = null
+    private var pendingFilesResult: MethodChannel.Result? = null
+    private var pendingDeleteResult: MethodChannel.Result? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -54,7 +59,14 @@ class MainActivity : AudioServiceActivity() {
             "artwork" -> runAsync(result) { artwork(call.argument<String>("uri").orEmpty()) }
             "pickTree" -> pickTree(result, call.argument<String>("initialPath"))
             "canAccessFolder" -> result.success(canAccessFolder(call.argument<String>("path").orEmpty()))
-            "scanTree" -> runAsync(result) { scanTree(call.argument<String>("uri").orEmpty()) }
+            "scanTree" -> runAsync(result) {
+                scanTree(
+                    call.argument<String>("uri").orEmpty(),
+                    call.argument<Boolean>("resolveMediaStore") == true,
+                )
+            }
+            "pickFiles" -> pickFiles(result)
+            "deleteSong" -> deleteSong(call.argument<String>("uri"), call.argument<String>("path"), result)
             "readRange" -> runAsync(result) { readRange(call) }
             "readSiblingLyric" -> runAsync(result) { readSiblingLyric(call) }
             else -> result.notImplemented()
@@ -83,28 +95,28 @@ class MainActivity : AudioServiceActivity() {
 
     // ---------------------------------------------------------------- MediaStore
 
+    private val scanProjection = arrayOf(
+        MediaStore.Audio.Media._ID,
+        MediaStore.Audio.Media.TITLE,
+        MediaStore.Audio.Media.ARTIST,
+        MediaStore.Audio.Media.ALBUM,
+        MediaStore.Audio.Media.ALBUM_ID,
+        MediaStore.Audio.Media.ALBUM_ARTIST,
+        MediaStore.Audio.Media.TRACK,
+        MediaStore.Audio.Media.YEAR,
+        MediaStore.Audio.Media.DURATION,
+        MediaStore.Audio.Media.SIZE,
+        MediaStore.Audio.Media.MIME_TYPE,
+        MediaStore.Audio.Media.DATA,
+        MediaStore.Audio.Media.DATE_MODIFIED,
+        MediaStore.Audio.Media.DATE_ADDED
+    )
+
     private fun scan(call: MethodCall): List<Map<String, Any?>> {
         if (!hasAudioPermission()) throw SecurityException("audio permission denied")
 
         val minDurationMs = call.argument<Number>("minDurationMs")?.toLong() ?: 60_000L
         val sinceModified = call.argument<Number>("sinceModified")?.toLong() ?: 0L
-
-        val projection = arrayOf(
-            MediaStore.Audio.Media._ID,
-            MediaStore.Audio.Media.TITLE,
-            MediaStore.Audio.Media.ARTIST,
-            MediaStore.Audio.Media.ALBUM,
-            MediaStore.Audio.Media.ALBUM_ID,
-            MediaStore.Audio.Media.ALBUM_ARTIST,
-            MediaStore.Audio.Media.TRACK,
-            MediaStore.Audio.Media.YEAR,
-            MediaStore.Audio.Media.DURATION,
-            MediaStore.Audio.Media.SIZE,
-            MediaStore.Audio.Media.MIME_TYPE,
-            MediaStore.Audio.Media.DATA,
-            MediaStore.Audio.Media.DATE_MODIFIED,
-            MediaStore.Audio.Media.DATE_ADDED
-        )
 
         val selection = StringBuilder()
             .append(MediaStore.Audio.Media.IS_MUSIC).append(" != 0")
@@ -114,61 +126,72 @@ class MainActivity : AudioServiceActivity() {
             selection.append(" AND ").append(MediaStore.Audio.Media.DATE_MODIFIED).append(" > ?")
             args.add(sinceModified.toString())
         }
+        return queryMediaStore(selection.toString(), args.toTypedArray())
+    }
 
-        val collection: Uri = MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
+    /** 查询 MediaStore 音频，并把每一行转成 Dart 侧约定的 Map。 */
+    private fun queryMediaStore(selection: String, args: Array<String>): List<Map<String, Any?>> {
         val out = ArrayList<Map<String, Any?>>()
-
         contentResolver.query(
-            collection,
-            projection,
-            selection.toString(),
-            args.toTypedArray(),
+            MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
+            scanProjection,
+            selection,
+            args,
             MediaStore.Audio.Media.DATE_MODIFIED + " DESC"
         )?.use { cursor ->
-            val idCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media._ID)
-            val titleCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.TITLE)
-            val artistCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.ARTIST)
-            val albumCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.ALBUM)
-            val albumIdCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.ALBUM_ID)
-            val albumArtistCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.ALBUM_ARTIST)
-            val trackCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.TRACK)
-            val yearCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.YEAR)
-            val durationCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DURATION)
-            val sizeCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.SIZE)
-            val mimeCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.MIME_TYPE)
-            val dataCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DATA)
-            val modifiedCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DATE_MODIFIED)
-            val addedCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DATE_ADDED)
-
             while (cursor.moveToNext()) {
-                val id = cursor.getLong(idCol)
-                val data = cursor.getString(dataCol) ?: ""
-                val folder = if (data.contains('/')) data.substringBeforeLast('/') else ""
-                val albumId = cursor.getLong(albumIdCol)
-                out.add(
-                    mapOf(
-                        "id" to id,
-                        "title" to (cursor.getString(titleCol) ?: ""),
-                        "artist" to (cursor.getString(artistCol) ?: ""),
-                        "album" to (cursor.getString(albumCol) ?: ""),
-                        "albumId" to albumId.toString(),
-                        "albumArtist" to (cursor.getString(albumArtistCol) ?: ""),
-                        "track" to cursor.getInt(trackCol),
-                        "year" to cursor.getInt(yearCol),
-                        "durationMs" to cursor.getLong(durationCol),
-                        "sizeBytes" to cursor.getLong(sizeCol),
-                        "mimeType" to (cursor.getString(mimeCol) ?: ""),
-                        "path" to data,
-                        "folderPath" to folder,
-                        "dateModified" to cursor.getLong(modifiedCol),
-                        "dateAdded" to cursor.getLong(addedCol),
-                        "uri" to ContentUris.withAppendedId(collection, id).toString(),
-                        "source" to "mediastore"
-                    )
-                )
+                out.add(readSongRow(cursor))
             }
         }
         return out
+    }
+
+    private fun readSongRow(cursor: Cursor): Map<String, Any?> {
+        fun text(column: String) = cursor.getString(cursor.getColumnIndexOrThrow(column)) ?: ""
+        fun long(column: String) = cursor.getLong(cursor.getColumnIndexOrThrow(column))
+        fun int(column: String) = cursor.getInt(cursor.getColumnIndexOrThrow(column))
+
+        val id = long(MediaStore.Audio.Media._ID)
+        val data = text(MediaStore.Audio.Media.DATA)
+        val folder = if (data.contains('/')) data.substringBeforeLast('/') else ""
+        return mapOf(
+            "id" to id,
+            "title" to text(MediaStore.Audio.Media.TITLE),
+            "artist" to text(MediaStore.Audio.Media.ARTIST),
+            "album" to text(MediaStore.Audio.Media.ALBUM),
+            "albumId" to long(MediaStore.Audio.Media.ALBUM_ID).toString(),
+            "albumArtist" to text(MediaStore.Audio.Media.ALBUM_ARTIST),
+            "track" to int(MediaStore.Audio.Media.TRACK),
+            "year" to int(MediaStore.Audio.Media.YEAR),
+            "durationMs" to long(MediaStore.Audio.Media.DURATION),
+            "sizeBytes" to long(MediaStore.Audio.Media.SIZE),
+            "mimeType" to text(MediaStore.Audio.Media.MIME_TYPE),
+            "path" to data,
+            "folderPath" to folder,
+            "dateModified" to long(MediaStore.Audio.Media.DATE_MODIFIED),
+            "dateAdded" to long(MediaStore.Audio.Media.DATE_ADDED),
+            "uri" to ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, id).toString(),
+            "source" to "mediastore"
+        )
+    }
+
+    /** 按文件路径在 MediaStore 中查找（手动添加时用于避免与扫描结果重复）。 */
+    private fun mediaStoreSongByPath(path: String): Map<String, Any?>? {
+        if (!hasAudioPermission()) return null
+        return try {
+            queryMediaStore("${MediaStore.Audio.Media.DATA} = ?", arrayOf(path)).firstOrNull()
+        } catch (_: Throwable) {
+            null
+        }
+    }
+
+    /** SAF documentId（primary:Music/a.mp3）→ 文件系统路径。 */
+    private fun documentIdToPath(documentId: String): String? {
+        val volume = documentId.substringBefore(':', "")
+        val rel = documentId.substringAfter(':', "")
+        if (volume.isEmpty()) return null
+        val root = if (volume == "primary") "/storage/emulated/0" else "/storage/$volume"
+        return if (rel.isBlank()) root else "$root/$rel"
     }
 
     private fun artwork(uriString: String): ByteArray? {
@@ -194,6 +217,7 @@ class MainActivity : AudioServiceActivity() {
         val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).apply {
             addFlags(
                 Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                    Intent.FLAG_GRANT_WRITE_URI_PERMISSION or
                     Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION or
                     Intent.FLAG_GRANT_PREFIX_URI_PERMISSION
             )
@@ -216,23 +240,147 @@ class MainActivity : AudioServiceActivity() {
             pendingTreeResult = null
             val uri = data?.data
             if (resultCode == Activity.RESULT_OK && uri != null) {
-                try {
-                    contentResolver.takePersistableUriPermission(
-                        uri,
-                        Intent.FLAG_GRANT_READ_URI_PERMISSION
-                    )
-                } catch (_: Throwable) {
-                }
+                persistDocumentPermission(uri, prefix = true)
                 pending?.success(uri.toString())
             } else {
                 pending?.success(null)
             }
             return
         }
+        if (requestCode == REQ_PICK_FILES) {
+            val pending = pendingFilesResult
+            pendingFilesResult = null
+            val uris = mutableListOf<Uri>()
+            data?.clipData?.let { clip ->
+                for (i in 0 until clip.itemCount) {
+                    clip.getItemAt(i).uri?.let(uris::add)
+                }
+            }
+            if (uris.isEmpty()) data?.data?.let(uris::add)
+            if (resultCode != Activity.RESULT_OK || uris.isEmpty() || pending == null) {
+                pending?.success(emptyList<Map<String, Any?>>())
+                return
+            }
+            for (uri in uris) persistDocumentPermission(uri)
+            runAsync(pending) { uris.mapNotNull { documentToSongMap(it) } }
+            return
+        }
+        if (requestCode == REQ_DELETE) {
+            val pending = pendingDeleteResult
+            pendingDeleteResult = null
+            pending?.success(if (resultCode == Activity.RESULT_OK) "deleted" else "cancelled")
+            return
+        }
         super.onActivityResult(requestCode, resultCode, data)
     }
 
-    private fun scanTree(treeUri: String): List<Map<String, Any?>> {
+    /** 持久化文档权限：优先读写（删除需要），失败时退回只读。 */
+    private fun persistDocumentPermission(uri: Uri, prefix: Boolean = false) {
+        val base = if (prefix) Intent.FLAG_GRANT_PREFIX_URI_PERMISSION else 0
+        try {
+            contentResolver.takePersistableUriPermission(
+                uri,
+                Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION or base
+            )
+        } catch (_: Throwable) {
+            try {
+                contentResolver.takePersistableUriPermission(
+                    uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION or base
+                )
+            } catch (_: Throwable) {
+            }
+        }
+    }
+
+    /** 手动选择音频文件（可多选），返回歌曲 Map 列表。 */
+    private fun pickFiles(result: MethodChannel.Result) {
+        pendingFilesResult = result
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            type = "audio/*"
+            addFlags(
+                Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                    Intent.FLAG_GRANT_WRITE_URI_PERMISSION or
+                    Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION
+            )
+            putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+        }
+        try {
+            startActivityForResult(intent, REQ_PICK_FILES)
+        } catch (t: Throwable) {
+            pendingFilesResult = null
+            result.error("KK_ERROR", t.message, null)
+        }
+    }
+
+    /** 优先解析为 MediaStore 记录（避免与扫描结果重复），否则按 SAF 文档返回。 */
+    private fun documentToSongMap(uri: Uri): Map<String, Any?>? {
+        val documentId = try {
+            DocumentsContract.getDocumentId(uri)
+        } catch (_: Throwable) {
+            null
+        }
+        if (documentId != null) {
+            val path = documentIdToPath(documentId)
+            if (path != null) mediaStoreSongByPath(path)?.let { return it }
+        }
+        val file = DocumentFile.fromSingleUri(this, uri) ?: return null
+        if (file.isDirectory || !file.exists()) return null
+        val name = file.name ?: return null
+        val ext = name.substringAfterLast('.', "").lowercase()
+        if (ext !in AUDIO_EXTENSIONS) return null
+        return safSongToMap(file, resolveMediaStore = false)
+    }
+
+    /**
+     * 删除歌曲文件：
+     * - MediaStore 条目：Android 11+ 弹出系统确认框（createDeleteRequest），低版本直接 ContentResolver.delete
+     * - SAF 文档：deleteDocument（需要目录授权时给过写权限）
+     * - 普通路径：直接删除文件
+     * 返回 deleted / cancelled / failed。
+     */
+    private fun deleteSong(uri: String?, path: String?, result: MethodChannel.Result) {
+        when {
+            uri != null && uri.startsWith("content://media/") -> {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    pendingDeleteResult = result
+                    try {
+                        val request = MediaStore.createDeleteRequest(contentResolver, listOf(Uri.parse(uri)))
+                        startIntentSenderForResult(request.intentSender, REQ_DELETE, null, 0, 0, 0)
+                    } catch (t: Throwable) {
+                        pendingDeleteResult = null
+                        result.error("KK_ERROR", t.message, null)
+                    }
+                } else {
+                    val rows = try {
+                        contentResolver.delete(Uri.parse(uri), null, null)
+                    } catch (_: Throwable) {
+                        0
+                    }
+                    result.success(if (rows > 0) "deleted" else "failed")
+                }
+            }
+            uri != null && uri.startsWith("content://") -> {
+                val ok = try {
+                    DocumentsContract.deleteDocument(contentResolver, Uri.parse(uri))
+                } catch (_: Throwable) {
+                    false
+                }
+                result.success(if (ok) "deleted" else "failed")
+            }
+            path != null && path.isNotBlank() -> {
+                val ok = try {
+                    File(path).delete()
+                } catch (_: Throwable) {
+                    false
+                }
+                result.success(if (ok) "deleted" else "failed")
+            }
+            else -> result.success("failed")
+        }
+    }
+
+    private fun scanTree(treeUri: String, resolveMediaStore: Boolean = false): List<Map<String, Any?>> {
         if (treeUri.isBlank()) return emptyList()
         val root = DocumentFile.fromTreeUri(this, Uri.parse(treeUri)) ?: return emptyList()
         val out = ArrayList<Map<String, Any?>>()
@@ -256,14 +404,23 @@ class MainActivity : AudioServiceActivity() {
                 }
                 val ext = name.substringAfterLast('.', "").lowercase()
                 if (ext !in AUDIO_EXTENSIONS) continue
-                out.add(safSongToMap(file))
+                out.add(safSongToMap(file, resolveMediaStore))
             }
         }
         return out
     }
 
-    private fun safSongToMap(file: DocumentFile): Map<String, Any?> {
+    private fun safSongToMap(file: DocumentFile, resolveMediaStore: Boolean = false): Map<String, Any?> {
         val uri = file.uri
+        if (resolveMediaStore) {
+            val documentId = try {
+                DocumentsContract.getDocumentId(uri)
+            } catch (_: Throwable) {
+                null
+            }
+            val existing = documentId?.let { documentIdToPath(it) }?.let { mediaStoreSongByPath(it) }
+            if (existing != null) return existing
+        }
         var title = (file.name ?: "Unknown").substringBeforeLast('.')
         var artist = ""
         var album = ""

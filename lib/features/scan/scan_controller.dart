@@ -150,35 +150,45 @@ class ScanNotifier extends Notifier<ScanState> {
       );
       state = state.copyWith(discovered: mediaStoreSongs.length);
 
+      // 候选：MediaStore 与自定义文件夹受规则约束；手动添加的文件夹不受约束
+      final candidates = <({ScannedSong song, bool manual})>[
+        for (final song in mediaStoreSongs) (song: song, manual: false),
+      ];
+      for (final folder in settings.customFolders) {
+        for (final song in await api.scanFolder(folder)) {
+          candidates.add((song: song, manual: false));
+        }
+      }
+      for (final folder in settings.manualFolders) {
+        for (final song in await api.scanFolder(
+          folder,
+          resolveMediaStore: true,
+        )) {
+          candidates.add((song: song, manual: true));
+        }
+      }
+
+      // 先查已有记录：手动添加过的曲目在重扫描时继续跳过规则
+      final existing = await db.songsByPaths(
+        candidates.map((entry) => entry.song.path).toList(),
+      );
+      final existingByPath = {for (final song in existing) song.path: song};
+
       final companions = <SongsCompanion>[];
       final alivePaths = <String>{};
       var skipped = 0;
 
-      for (final song in mediaStoreSongs) {
-        if (_shouldSkip(song, settings, maxDurationMs)) {
+      for (final entry in candidates) {
+        final old = existingByPath[entry.song.path];
+        final manual = entry.manual || (old?.isManual ?? false);
+        if (!manual && _shouldSkip(entry.song, settings, maxDurationMs)) {
           skipped++;
           continue;
         }
-        alivePaths.add(song.path);
-        companions.add(_toCompanion(song));
+        alivePaths.add(entry.song.path);
+        companions.add(_toCompanion(entry.song, old: old, manual: manual));
       }
 
-      for (final folder in settings.customFolders) {
-        final treeSongs = await api.scanFolder(folder);
-        for (final song in treeSongs) {
-          if (_shouldSkip(song, settings, maxDurationMs)) {
-            skipped++;
-            continue;
-          }
-          alivePaths.add(song.path);
-          companions.add(_toCompanion(song));
-        }
-      }
-
-      final existing = await db.songsByPaths(
-        companions.map((entry) => entry.path.value).toList(),
-      );
-      final existingByPath = {for (final song in existing) song.path: song};
       final merged = [
         for (final entry in companions)
           _withUserData(entry, existingByPath[entry.path.value]),
@@ -209,6 +219,21 @@ class ScanNotifier extends Notifier<ScanState> {
         error: '扫描失败：${_shortError(error)}',
       );
     }
+  }
+
+  /// 手动添加的音乐文件：标记为手动，不受时长与排除规则限制，保留原有用户数据。
+  Future<void> addManualSongs(List<ScannedSong> songs) async {
+    if (songs.isEmpty) return;
+    final db = ref.read(databaseProvider);
+    final existing = await db.songsByPaths(songs.map((s) => s.path).toList());
+    final byPath = {for (final song in existing) song.path: song};
+    await db.upsertSongs([
+      for (final song in songs)
+        _withUserData(
+          _toCompanion(song, old: byPath[song.path], manual: true),
+          byPath[song.path],
+        ),
+    ]);
   }
 
   bool _shouldSkip(ScannedSong song, AppSettings settings, int? maxDurationMs) {
@@ -248,7 +273,11 @@ class ScanNotifier extends Notifier<ScanState> {
     return text.length > 160 ? '${text.substring(0, 160)}…' : text;
   }
 
-  SongsCompanion _toCompanion(ScannedSong song, {Song? old}) {
+  SongsCompanion _toCompanion(
+    ScannedSong song, {
+    Song? old,
+    bool manual = false,
+  }) {
     return SongsCompanion.insert(
       path: song.path,
       uri: song.uri,
@@ -270,6 +299,8 @@ class ScanNotifier extends Notifier<ScanState> {
       playCount: Value(old?.playCount ?? 0),
       lastPlayedAt: Value(old?.lastPlayedAt),
       isMissing: const Value(false),
+      isHidden: Value(old?.isHidden ?? false),
+      isManual: Value(manual || (old?.isManual ?? false)),
     );
   }
 

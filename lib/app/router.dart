@@ -11,6 +11,7 @@ import 'package:kk_music/features/player/player_page.dart';
 import 'package:kk_music/features/scan/scan_page.dart';
 import 'package:kk_music/features/search/search_page.dart';
 import 'package:kk_music/features/settings/folder_settings_page.dart';
+import 'package:kk_music/features/settings/hidden_songs_page.dart';
 import 'package:kk_music/features/settings/settings_page.dart';
 
 CustomTransitionPage<void> _fadePage<T>(GoRouterState state, Widget child) {
@@ -106,6 +107,11 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/scan',
         pageBuilder: (context, state) => _fadePage(state, const ScanPage()),
+      ),
+      GoRoute(
+        path: '/hidden',
+        pageBuilder: (context, state) =>
+            _fadePage(state, const HiddenSongsPage()),
       ),
       GoRoute(
         path: '/folders',

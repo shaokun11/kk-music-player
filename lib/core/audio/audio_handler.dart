@@ -54,6 +54,12 @@ class KkAudioHandler extends BaseAudioHandler with SeekHandler {
     extras: artFile == null ? null : {'artCacheFile': artFile},
   );
 
+  /// 构造带媒体信息的音频源，供原地插入队列使用。
+  AudioSource sourceOf(Song song) => AudioSource.uri(
+    Uri.parse(song.uri),
+    tag: _mediaItemOf(song, _artFor == song.path ? _artFile : null),
+  );
+
   /// 封面落盘后刷新通知栏 / 锁屏封面。
   void setArtwork(String songPath, String? artFile) {
     _artFor = songPath;

@@ -16,14 +16,30 @@ class LyricsRepository {
   LyricsRepository({required this.api, required this.db, http.Client? client})
     : client = client ?? http.Client();
 
-  Future<ParsedLyrics?> load(Song song, {required bool allowOnline}) async {
+  /// 加载顺序：单曲偏好（关闭 / 固定歌词）→ 同名 .lrc → 内嵌 → 缓存 → 在线。
+  /// [forceRefresh] 为 true 时跳过缓存重新在线获取。
+  Future<ParsedLyrics?> load(
+    Song song, {
+    required bool allowOnline,
+    bool forceRefresh = false,
+  }) async {
+    final pref = await db.getLyricPref(song.path);
+    if (pref?.disabled ?? false) return null;
+    final pinned = pref?.pinnedLyrics;
+    if (pinned != null && pinned.trim().isNotEmpty) {
+      final parsed = parseLrc(pinned, source: 'manual');
+      if (!parsed.isEmpty) return parsed;
+    }
+
     final local = await _loadLocal(song);
     if (local != null) return local;
 
-    final cached = await db.getLyricCache(song.path);
-    if (cached != null) {
-      final parsed = parseLrc(cached.content, source: cached.source);
-      if (!parsed.isEmpty) return parsed;
+    if (!forceRefresh) {
+      final cached = await db.getLyricCache(song.path);
+      if (cached != null) {
+        final parsed = parseLrc(cached.content, source: cached.source);
+        if (!parsed.isEmpty) return parsed;
+      }
     }
 
     if (allowOnline) {
@@ -33,6 +49,43 @@ class LyricsRepository {
 
     return null;
   }
+
+  /// 在线搜索候选歌词（LRCLIB），供用户纠正自动匹配错误。
+  Future<List<LyricCandidate>> searchOnline(String query) async {
+    final items = await _fetchItems({'q': query.trim()});
+    return [
+      for (final item in items)
+        if (LyricCandidate.fromMap(item) case final candidate
+            when candidate.lyrics.trim().isNotEmpty)
+          candidate,
+    ];
+  }
+
+  /// 使用用户选中的歌词并固定。
+  Future<ParsedLyrics?> pinCandidate(
+    Song song,
+    LyricCandidate candidate,
+  ) async {
+    final parsed = parseLrc(candidate.lyrics, source: 'manual');
+    if (parsed.isEmpty) return null;
+    await db.pinLyrics(song.path, candidate.lyrics);
+    return parsed;
+  }
+
+  Future<void> pinText(Song song, String text) => db.pinLyrics(song.path, text);
+
+  Future<void> unpin(Song song) => db.pinLyrics(song.path, null);
+
+  Future<void> setDisabled(Song song, bool disabled) =>
+      db.setLyricsDisabled(song.path, disabled);
+
+  Future<void> clearCache(Song song) => db.deleteLyricCache(song.path);
+
+  /// 编辑器预填用的原始 LRC：固定歌词优先，其次缓存。
+  Future<String> rawLyricsFor(Song song) async =>
+      (await db.getLyricPref(song.path))?.pinnedLyrics ??
+      (await db.getLyricCache(song.path))?.content ??
+      '';
 
   Future<ParsedLyrics?> _loadLocal(Song song) async {
     try {
@@ -87,20 +140,7 @@ class LyricsRepository {
 
     for (final query in queries) {
       try {
-        final uri = Uri.https('lrclib.net', '/api/search', query);
-        final response = await client
-            .get(
-              uri,
-              headers: const {
-                'User-Agent': 'kk-music/1.0 (local music player)',
-                'Accept': 'application/json',
-              },
-            )
-            .timeout(const Duration(seconds: 8));
-        if (response.statusCode != 200) continue;
-        final data = jsonDecode(utf8.decode(response.bodyBytes));
-        if (data is! List) continue;
-        final items = data.whereType<Map<String, dynamic>>().toList();
+        final items = await _fetchItems(query);
         if (items.isEmpty) continue;
         items.sort(
           (a, b) => _durationDiff(a, song).compareTo(_durationDiff(b, song)),
@@ -124,6 +164,25 @@ class LyricsRepository {
     return null;
   }
 
+  Future<List<Map<String, dynamic>>> _fetchItems(
+    Map<String, String> query,
+  ) async {
+    final uri = Uri.https('lrclib.net', '/api/search', query);
+    final response = await client
+        .get(
+          uri,
+          headers: const {
+            'User-Agent': 'kk-music/1.0 (local music player)',
+            'Accept': 'application/json',
+          },
+        )
+        .timeout(const Duration(seconds: 8));
+    if (response.statusCode != 200) return const [];
+    final data = jsonDecode(utf8.decode(response.bodyBytes));
+    if (data is! List) return const [];
+    return data.whereType<Map<String, dynamic>>().toList();
+  }
+
   int _durationDiff(Map<String, dynamic> item, Song song) {
     final duration = item['duration'];
     if (duration is! num || song.durationMs <= 0) return 1 << 20;
@@ -138,11 +197,56 @@ final lyricsRepositoryProvider = Provider<LyricsRepository>(
   ),
 );
 
+/// 单曲歌词偏好（关闭 / 固定歌词），变化时自动重载歌词。
+final lyricPrefProvider = StreamProvider.autoDispose.family<LyricPref?, String>(
+  (ref, songPath) {
+    return ref.watch(databaseProvider).watchLyricPref(songPath);
+  },
+);
+
 final lyricsProvider = FutureProvider.autoDispose.family<ParsedLyrics?, Song>((
   ref,
   song,
 ) {
+  ref.watch(lyricPrefProvider(song.path));
   final repository = ref.watch(lyricsRepositoryProvider);
   final settings = ref.watch(settingsProvider).value ?? const AppSettings();
   return repository.load(song, allowOnline: settings.onlineLyrics);
 });
+
+/// LRCLIB 搜索结果中的一条候选歌词。
+class LyricCandidate {
+  final String title;
+  final String artist;
+  final String album;
+  final int durationMs;
+  final String? syncedLyrics;
+  final String? plainLyrics;
+
+  const LyricCandidate({
+    required this.title,
+    required this.artist,
+    required this.album,
+    required this.durationMs,
+    this.syncedLyrics,
+    this.plainLyrics,
+  });
+
+  factory LyricCandidate.fromMap(Map<String, dynamic> item) => LyricCandidate(
+    title: item['trackName'] as String? ?? '',
+    artist: item['artistName'] as String? ?? '',
+    album: item['albumName'] as String? ?? '',
+    durationMs: ((item['duration'] as num?)?.toDouble() ?? 0).round() * 1000,
+    syncedLyrics: item['syncedLyrics'] as String?,
+    plainLyrics: item['plainLyrics'] as String?,
+  );
+
+  /// 优先带时间轴的歌词
+  String get lyrics {
+    final synced = syncedLyrics;
+    if (synced != null && synced.trim().isNotEmpty) return synced;
+    return plainLyrics ?? '';
+  }
+
+  bool get synced => syncedLyrics != null && syncedLyrics!.trim().isNotEmpty;
+}

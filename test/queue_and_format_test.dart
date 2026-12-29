@@ -1,8 +1,7 @@
-import 'dart:math';
-
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kk_music/core/audio/queue_order.dart';
+import 'package:kk_music/core/audio/player_controller.dart';
 import 'package:kk_music/core/db/database.dart';
+import 'package:kk_music/core/settings/settings.dart';
 import 'package:kk_music/core/utils/format.dart';
 
 Song _song(String path) => Song(
@@ -27,22 +26,76 @@ Song _song(String path) => Song(
   playCount: 0,
   lastPlayedAt: null,
   isMissing: false,
+  isHidden: false,
+  isManual: false,
+);
+
+PlayerState _state({
+  required List<Song> queue,
+  required int index,
+  bool shuffle = false,
+  List<int> shuffleOrder = const [],
+  RepeatMode repeat = RepeatMode.all,
+}) => PlayerState(
+  queue: queue,
+  index: index,
+  current: queue[index],
+  isPlaying: true,
+  position: Duration.zero,
+  duration: const Duration(minutes: 3),
+  repeatMode: repeat,
+  shuffle: shuffle,
+  shuffleOrder: shuffleOrder,
+  isLoading: false,
 );
 
 void main() {
-  group('shuffleKeepingCurrent', () {
-    test('保持当前歌曲位置不变', () {
-      final songs = [_song('a'), _song('b'), _song('c'), _song('d')];
-      final result = shuffleKeepingCurrent(songs, _song('c'), Random(42));
-      expect(result.length, songs.length);
-      expect(result[2].path, 'c');
-      expect(result.map((s) => s.path).toSet(), {'a', 'b', 'c', 'd'});
+  group('PlayerState 播放顺序', () {
+    final songs = [_song('a'), _song('b'), _song('c'), _song('d')];
+
+    test('未随机时按源顺序展示，下一首为 index + 1', () {
+      final state = _state(queue: songs, index: 1);
+      expect(state.playOrder, [0, 1, 2, 3]);
+      expect(state.displayOrder, [1, 2, 3, 0]);
+      expect(state.nextSong?.path, 'c');
     });
 
-    test('单首歌不变', () {
-      final songs = [_song('a')];
-      final result = shuffleKeepingCurrent(songs, _song('a'), Random(1));
-      expect(result.single.path, 'a');
+    test('随机时以当前曲目为起点展示实际播放顺序', () {
+      final state = _state(
+        queue: songs,
+        index: 2,
+        shuffle: true,
+        shuffleOrder: [3, 1, 2, 0],
+      );
+      expect(state.displayOrder, [2, 0, 3, 1]);
+      expect(state.nextSong?.path, 'a');
+    });
+
+    test('列表循环：顺序末尾的下一首回到首位', () {
+      final state = _state(queue: songs, index: 3, repeat: RepeatMode.all);
+      expect(state.displayOrder, [3, 0, 1, 2]);
+      expect(state.nextSong?.path, 'a');
+    });
+
+    test('顺序播放到头没有下一首', () {
+      final state = _state(queue: songs, index: 3, repeat: RepeatMode.off);
+      expect(state.nextSong, isNull);
+    });
+
+    test('displayOrder 以当前曲目为起点', () {
+      final state = _state(queue: songs, index: 2);
+      expect(state.displayOrder, [2, 3, 0, 1]);
+      expect(state.nextSong?.path, 'd');
+    });
+
+    test('shuffleOrder 与队列长度不符时退回源顺序', () {
+      final state = _state(
+        queue: songs,
+        index: 0,
+        shuffle: true,
+        shuffleOrder: [1, 2],
+      );
+      expect(state.displayOrder, [0, 1, 2, 3]);
     });
   });
 

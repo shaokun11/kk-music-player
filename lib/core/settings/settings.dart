@@ -15,6 +15,9 @@ class AppSettings {
   final int? maxDurationSeconds;
   final List<String> excludedFolders;
   final List<String> customFolders;
+
+  /// 手动添加的文件夹：不受最短时长与排除文件夹规则限制。
+  final List<String> manualFolders;
   final bool scanHiddenFolders;
   final bool onlineLyrics;
   final bool showTranslation;
@@ -29,6 +32,7 @@ class AppSettings {
     this.maxDurationSeconds,
     this.excludedFolders = const [],
     this.customFolders = const [],
+    this.manualFolders = const [],
     this.scanHiddenFolders = false,
     this.onlineLyrics = true,
     this.showTranslation = true,
@@ -46,6 +50,8 @@ class AppSettings {
         (json['excludedFolders'] as List<dynamic>?)?.cast<String>() ?? const [],
     customFolders:
         (json['customFolders'] as List<dynamic>?)?.cast<String>() ?? const [],
+    manualFolders:
+        (json['manualFolders'] as List<dynamic>?)?.cast<String>() ?? const [],
     scanHiddenFolders: json['scanHiddenFolders'] as bool? ?? false,
     onlineLyrics: json['onlineLyrics'] as bool? ?? true,
     showTranslation: json['showTranslation'] as bool? ?? true,
@@ -67,6 +73,7 @@ class AppSettings {
     'maxDurationSeconds': maxDurationSeconds,
     'excludedFolders': excludedFolders,
     'customFolders': customFolders,
+    'manualFolders': manualFolders,
     'scanHiddenFolders': scanHiddenFolders,
     'onlineLyrics': onlineLyrics,
     'showTranslation': showTranslation,
@@ -82,6 +89,7 @@ class AppSettings {
     Object? maxDurationSeconds = _unset,
     List<String>? excludedFolders,
     List<String>? customFolders,
+    List<String>? manualFolders,
     bool? scanHiddenFolders,
     bool? onlineLyrics,
     bool? showTranslation,
@@ -97,6 +105,7 @@ class AppSettings {
         : maxDurationSeconds as int?,
     excludedFolders: excludedFolders ?? this.excludedFolders,
     customFolders: customFolders ?? this.customFolders,
+    manualFolders: manualFolders ?? this.manualFolders,
     scanHiddenFolders: scanHiddenFolders ?? this.scanHiddenFolders,
     onlineLyrics: onlineLyrics ?? this.onlineLyrics,
     showTranslation: showTranslation ?? this.showTranslation,
