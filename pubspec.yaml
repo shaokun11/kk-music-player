@@ -61,6 +61,19 @@ dev_dependencies:
   flutter_lints: ^6.0.0
   drift_dev: ^2.36.0
   build_runner: ^2.17.2
+  flutter_launcher_icons: ^0.14.4
+
+# 应用图标：源图在 assets/branding（由 tool/gen_icons.py 生成）
+# 运行 `dart run flutter_launcher_icons` 重新生成各平台图标。
+# 创建 iOS 工程后把 ios 改为 true 再跑一次即可。
+flutter_launcher_icons:
+  android: "ic_launcher"
+  ios: false
+  image_path: "assets/branding/icon.png"
+  adaptive_icon_background: "assets/branding/icon_background.png"
+  adaptive_icon_foreground: "assets/branding/icon_foreground.png"
+  adaptive_icon_monochrome: "assets/branding/icon_monochrome.png"
+  remove_alpha_ios: true
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec

@@ -4,14 +4,14 @@
 
 ## 功能
 
-- **后台播放**：前台服务 + MediaSession，通知栏 / 锁屏 / 耳机线控，杀进程后可恢复队列与进度
+- **后台播放**：前台服务 + MediaSession，通知栏 / 锁屏显示封面与控制，耳机线控，杀进程后可恢复队列与进度
 - **本地扫描**：MediaStore 全量 + 增量扫描，支持自定义文件夹（SAF，无需「所有文件访问权限」）
 - **过滤规则**：最短时长、排除文件夹（含子目录）、隐藏目录跳过
 - **格式支持**：MP3 / M4A / AAC / FLAC / WAV / OGG / OPUS
 - **播放模式**：列表循环 / 单曲循环 / 顺序播放 × 随机播放，支持插播、队列管理
-- **歌词**：同名 .lrc（GBK/UTF-16/UTF-8 自动识别）、内嵌歌词（ID3 USLT / FLAC）、在线歌词（LRCLIB）
+- **歌词**：同名 .lrc（GBK/UTF-16/UTF-8 自动识别）、内嵌歌词（ID3 USLT / FLAC）、在线歌词（LRCLIB）；Android 11+ 分区存储下可在播放页一键授权歌词所在文件夹
 - **曲库**：歌曲 / 专辑 / 歌手 / 文件夹 / 歌单，搜索、排序、收藏、播放历史
-- **界面**：Material 3，苔绿主题，深浅色，封面取色渐变，歌词自动滚动
+- **界面**：Material 3，深浅色，6 套配色可切换（雾蓝 / 暖杏 / 暮紫 / 玫瑰 / 石墨 / 苔绿）；播放页为黑胶唱片旋转 + 唱臂 + 频谱 + 模糊封面背景，歌词高亮自动滚动
 
 ## 环境要求
 
@@ -34,6 +34,25 @@ flutter build apk --debug
 flutter build apk --release
 ```
 
+## CI 与发布
+
+GitHub Actions（`.github/workflows/ci.yml`）：
+
+- push / PR / 手动触发：`dart format` 检查、`flutter analyze`、`flutter test`
+- push 到 `master`、手动触发：构建 release APK（`arm64-v8a`、`armeabi-v7a` 分包 + `universal`），作为本次运行的 artifact 提供
+- 推送 `v*` 标签（如 `v0.1.0`）：构建并自动创建 GitHub Release，附带安装说明与变更记录
+
+正式签名（可选）：在仓库 Secrets 中配置 `ANDROID_KEYSTORE_BASE64`（keystore 文件的 base64）、`ANDROID_KEYSTORE_PASSWORD`、`ANDROID_KEY_ALIAS`、`ANDROID_KEY_PASSWORD`；未配置时 release 包使用 debug 签名。本地构建同样支持：在 `android/key.properties` 中填写 `storeFile / storePassword / keyAlias / keyPassword`（文件已被 gitignore）。
+
+## 应用图标
+
+源图由脚本生成，再由 `flutter_launcher_icons` 产出各平台图标（Android 自适应图标含单色层，支持 Android 13+ 主题图标）：
+
+```bash
+python tool/gen_icons.py            # 需要 Pillow，输出到 assets/branding/
+dart run flutter_launcher_icons     # 生成 mipmap-* 与 drawable-* 图标
+```
+
 ## 技术栈
 
 | 领域 | 选型 |
@@ -42,10 +61,12 @@ flutter build apk --release
 | 路由 | go_router |
 | 数据库 | drift (SQLite) |
 | 播放 | just_audio (ExoPlayer) |
-| 后台播放 | audio_service + audio_session |
+| 后台播放 | audio_service + audio_session（封面经 `artCacheFile` 落盘后交给原生端） |
 | 权限 | permission_handler |
 | 封面取色 | palette_generator |
 | 歌词编码 | enough_convert (GBK) |
+| 缓存目录 | path_provider |
+| 应用图标 | flutter_launcher_icons |
 
 ## 目录结构
 
@@ -62,6 +83,6 @@ android/
 
 - 首次启动需要授予「音乐和音频」权限；Android 13+ 还会请求通知权限
 - 自定义文件夹通过系统文件选择器授权，删除文件夹后需重新授权
-- 同名 .lrc 在系统媒体库目录下可能因分区存储限制读取失败，此时会依次尝试内嵌歌词与在线歌词
+- 同名 .lrc：Android 11+ 分区存储下系统媒体库目录中的 .lrc 可能无法直接读取，此时依次尝试内嵌歌词与在线歌词；播放页会提示「授权歌词文件夹」，授权后自动重新加载。授权只持久化目录访问权限，不会把该目录加入扫描（不会产生重复曲目）
 - 在线歌词来自 LRCLIB（免费、无需 key），可在设置中关闭
-- 当前仅实现 Android 平台；代码未使用 Android 专有 UI，iOS 可后续接入
+- 仅实现 Android 平台。Dart 侧所有原生通道调用在缺少原生实现（如 iOS）时返回空结果而不崩溃；iOS 工程可用 `flutter create --platforms=ios --org com.kk --project-name kk_music .` 创建后接入

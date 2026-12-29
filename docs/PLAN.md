@@ -566,3 +566,35 @@ jobs:
 
 - `build/app/outputs/flutter-apk/app-debug.apk`
 - `build/app/outputs/flutter-apk/app-release.apk`（62.9MB universal；使用 `--split-per-abi` 可降到约 20MB/ABI）
+---
+
+## 12. 增量交付记录（2026-12-29）
+
+### 本次变更
+
+| 模块 | 变更 |
+|---|---|
+| 配色 | 主题改为 Material 3 种子色驱动，提供 6 套可切换配色（雾蓝 / 暖杏 / 暮紫 / 玫瑰 / 石墨 / 苔绿），默认雾蓝；选择持久化到设置 |
+| 播放页 | 重做为"炫酷"方向：封面高斯模糊全屏背景、黑胶唱片（播放时旋转 / 暂停时阻尼停转）、唱臂随播放状态摆动、节拍频谱条、呼吸光晕、标题跑马灯、播放/暂停图标形变、路由上滑转场 |
+| 通知栏封面 | `MediaItem.artUri` + `extras['artCacheFile']`：封面字节落盘到缓存目录，Android / iOS 原生端均按该路径解码；`artDownscale` 512 控制内存 |
+| 应用图标 | 脚本化生成（`tool/gen_icons.py`）深蓝渐变 + 雾蓝光晕 + 白色音符；`flutter_launcher_icons` 产出自适应图标（含 Android 13+ 单色层） |
+| 歌词访问 | Android 11+ 分区存储：原生端通过已持久化的 SAF 树按 documentId 读取同名 .lrc（快速路径 + 目录遍历回退）；播放页"暂无歌词"提供「授权歌词文件夹」，选择器定位到歌曲目录，授权后自动重载。授权不加入扫描目录，避免重复曲目 |
+| 平台兜底 | `MediaStoreApi` 所有通道调用在 `MissingPluginException` 时返回空结果，iOS 等未实现原生侧的平台不会崩溃 |
+| CI | GitHub Actions：format/analyze/test；master 推送与手动触发构建 release APK 并上传 artifact；`v*` 标签自动创建 Release。Android gradle 支持 `key.properties` 正式签名，缺失时回退 debug 签名 |
+
+### 验证
+
+- `dart format --set-exit-if-changed` / `flutter analyze`：通过，No issues found
+- `flutter test`：18/18 通过（新增 `ArtworkCache.fileFor` 落盘与扩展名单测）
+- `flutter build apk --debug`：成功
+- Android 17（API 37）模拟器实测：
+  - 雾蓝主题曲库 / 播放页正常；播放态截图确认唱片旋转、频谱变化、唱臂摆动、图标形变
+  - 播放后通知栏媒体卡片被系统按封面取色；设备上生成 `cache/artwork/<hash>.jpg`，MediaSession 元数据含封面 bitmap
+  - 桌面图标更新为自适应图标
+- GitHub Actions 首次运行：`Analyze & test` ✅、`Build Android` ✅（artifact 51 MB）；Release 仅在推送 `v*` 标签时创建
+
+### 已知限制
+
+1. 模拟器对 `/sdcard/Music` 下 `.lrc` 的直接读取是放行的，无法在模拟器上复现真机的分区存储限制；SAF 回退与「授权歌词文件夹」流程经过编译与逻辑审查，待真机验证
+2. 频谱条为装饰性可视化（just_audio 不提供 FFT；真实频谱需要 `RECORD_AUDIO` 权限），随节拍/噪声起伏，不反映真实频率
+3. iOS 仅有平台兜底，未创建工程与原生实现
