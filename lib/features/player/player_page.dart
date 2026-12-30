@@ -38,38 +38,49 @@ class _PlayerPageState extends ConsumerState<PlayerPage> {
   Widget build(BuildContext context) {
     final player = ref.watch(playerProvider);
     final current = player.current;
-    if (current == null) {
-      return const Scaffold(body: Center(child: Text('还没有播放的歌曲')));
-    }
 
-    return Scaffold(
-      body: _PlayerBackdrop(
-        artworkKey: current.albumId,
-        uri: current.uri,
-        child: SafeArea(
-          bottom: false,
-          child: Column(
-            children: [
-              _TopBar(song: current),
-              Expanded(
-                child: PageView(
-                  controller: _pages,
-                  onPageChanged: (index) => setState(() => _page = index),
-                  children: [
-                    _VinylPane(song: current, playing: player.isPlaying),
-                    _LyricsPane(song: current),
-                  ],
+    // 收起按钮、返回键、系统返回手势都会经过这里：通知歌曲列表定位到当前曲目
+    return PopScope(
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) ref.read(playerPageDismissProvider.notifier).dismiss();
+      },
+      child: current == null
+          ? const Scaffold(body: Center(child: Text('还没有播放的歌曲')))
+          : Scaffold(
+              body: _PlayerBackdrop(
+                artworkKey: current.albumId,
+                uri: current.uri,
+                child: SafeArea(
+                  bottom: false,
+                  child: Column(
+                    children: [
+                      _TopBar(song: current),
+                      Expanded(
+                        child: PageView(
+                          controller: _pages,
+                          onPageChanged: (index) =>
+                              setState(() => _page = index),
+                          children: [
+                            _VinylPane(
+                              song: current,
+                              playing: player.isPlaying,
+                            ),
+                            _LyricsPane(song: current),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      _PageDots(page: _page),
+                      const SizedBox(height: 4),
+                      _Controls(player: player),
+                      SizedBox(
+                        height: MediaQuery.paddingOf(context).bottom + 8,
+                      ),
+                    ],
+                  ),
                 ),
               ),
-              const SizedBox(height: 4),
-              _PageDots(page: _page),
-              const SizedBox(height: 4),
-              _Controls(player: player),
-              SizedBox(height: MediaQuery.paddingOf(context).bottom + 8),
-            ],
-          ),
-        ),
-      ),
+            ),
     );
   }
 }

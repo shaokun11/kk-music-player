@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:kk_music/core/widgets/keep_alive.dart';
 import 'package:kk_music/features/library/tabs/albums_tab.dart';
 import 'package:kk_music/features/library/tabs/artists_tab.dart';
 import 'package:kk_music/features/library/tabs/folders_tab.dart';
@@ -70,13 +71,14 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
             ],
           ),
         ),
-        body: const TabBarView(
+        body: TabBarView(
           children: [
-            SongsTab(),
-            AlbumsTab(),
-            ArtistsTab(),
-            FoldersTab(),
-            PlaylistsTab(),
+            // 切走后保留各标签页的滚动位置与状态；未显示的标签页暂停动画
+            KeepAliveTab(index: 0, child: const SongsTab()),
+            KeepAliveTab(index: 1, child: const AlbumsTab()),
+            KeepAliveTab(index: 2, child: const ArtistsTab()),
+            KeepAliveTab(index: 3, child: const FoldersTab()),
+            KeepAliveTab(index: 4, child: const PlaylistsTab()),
           ],
         ),
       ),

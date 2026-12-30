@@ -194,3 +194,18 @@ final artworkProvider = FutureProvider.autoDispose
       final (key, uri) = args;
       return ref.watch(artworkCacheProvider).get(key, uri);
     });
+
+/// 播放页被收起（收起按钮 / 返回键 / 系统返回手势）时计数 +1。
+/// 歌曲列表只监听它：从播放页回到列表时定位到正在播放的曲目。
+/// 关闭弹窗、删除歌曲、切歌、切换标签页都不会触发，避免挪动用户正在浏览的位置。
+class PlayerPageDismissNotifier extends Notifier<int> {
+  @override
+  int build() => 0;
+
+  void dismiss() => state++;
+}
+
+final playerPageDismissProvider =
+    NotifierProvider<PlayerPageDismissNotifier, int>(
+      PlayerPageDismissNotifier.new,
+    );

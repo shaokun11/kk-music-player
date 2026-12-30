@@ -59,51 +59,59 @@ class QueueSheet extends ConsumerWidget {
             )
           else
             Expanded(
-              child: ListView.builder(
+              // 滑动时显示滚动条，停止后自动淡出
+              child: Scrollbar(
                 controller: controller,
-                padding: const EdgeInsets.only(bottom: 24),
-                // 按实际播放顺序展示（随机时以当前曲目为起点），操作仍使用源索引
-                itemCount: player.displayOrder.length,
-                itemBuilder: (context, position) {
-                  final index = player.displayOrder[position];
-                  final song = player.queue[index];
-                  final active = index == player.index;
-                  return ListTile(
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 24,
-                      vertical: 2,
-                    ),
-                    leading: InlineArtwork(
-                      artworkKey: song.albumId,
-                      uri: song.uri,
-                      size: 42,
-                    ),
-                    title: Text(
-                      song.displayTitle,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: textTheme.bodyMedium?.copyWith(
-                        fontWeight: active ? FontWeight.w700 : FontWeight.w400,
-                        color: active ? scheme.primary : scheme.onSurface,
+                thickness: 4,
+                radius: const Radius.circular(2),
+                child: ListView.builder(
+                  controller: controller,
+                  padding: const EdgeInsets.only(bottom: 24),
+                  // 按实际播放顺序展示（随机时以当前曲目为起点），操作仍使用源索引
+                  itemCount: player.displayOrder.length,
+                  itemBuilder: (context, position) {
+                    final index = player.displayOrder[position];
+                    final song = player.queue[index];
+                    final active = index == player.index;
+                    return ListTile(
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 24,
+                        vertical: 2,
                       ),
-                    ),
-                    subtitle: Text(
-                      song.displayArtist,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    trailing: IconButton(
-                      icon: const Icon(
-                        Icons.remove_circle_outline_rounded,
-                        size: 20,
+                      leading: InlineArtwork(
+                        artworkKey: song.albumId,
+                        uri: song.uri,
+                        size: 42,
                       ),
-                      onPressed: () =>
-                          ref.read(playerProvider.notifier).removeAt(index),
-                    ),
-                    onTap: () =>
-                        ref.read(playerProvider.notifier).jumpTo(index),
-                  );
-                },
+                      title: Text(
+                        song.displayTitle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: textTheme.bodyMedium?.copyWith(
+                          fontWeight: active
+                              ? FontWeight.w700
+                              : FontWeight.w400,
+                          color: active ? scheme.primary : scheme.onSurface,
+                        ),
+                      ),
+                      subtitle: Text(
+                        song.displayArtist,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      trailing: IconButton(
+                        icon: const Icon(
+                          Icons.remove_circle_outline_rounded,
+                          size: 20,
+                        ),
+                        onPressed: () =>
+                            ref.read(playerProvider.notifier).removeAt(index),
+                      ),
+                      onTap: () =>
+                          ref.read(playerProvider.notifier).jumpTo(index),
+                    );
+                  },
+                ),
               ),
             ),
         ],
