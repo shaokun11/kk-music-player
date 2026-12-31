@@ -42,7 +42,7 @@ flutter build apk --release
 GitHub Actions（`.github/workflows/ci.yml`）：
 
 - push / PR / 手动触发：`dart format` 检查、`flutter analyze`、`flutter test`
-- push 到 `master`、手动触发：构建 release APK（`arm64-v8a`、`armeabi-v7a` 分包 + `universal`），作为本次运行的 artifact 提供
+- push 到 `master`、手动触发：构建 release APK（仅 `arm64-v8a`，64 位），作为本次运行的 artifact 提供
 - 推送 `v*` 标签（如 `v0.1.0`）：构建并自动创建 GitHub Release，附带安装说明与变更记录
 
 ## 签名与覆盖安装
