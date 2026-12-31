@@ -43,8 +43,10 @@ class MainActivity : AudioServiceActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL)
-            .setMethodCallHandler(::onMethodCall)
+        val messenger = flutterEngine.dartExecutor.binaryMessenger
+        MethodChannel(messenger, CHANNEL).setMethodCallHandler(::onMethodCall)
+        // 永久失焦（微信语音 / 通话）后观察打断方停止播放，通知 Dart 续播
+        AudioFocusResumeWatcher.attach(messenger, this)
     }
 
     override fun onDestroy() {

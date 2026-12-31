@@ -16,7 +16,9 @@ Future<void> main() async {
 
   final prefs = await SharedPreferences.getInstance();
 
-  final handler = KkAudioHandler(AudioPlayer());
+  // 关闭 just_audio 内置的打断处理，改由 AudioInterruptionController 接管，
+  // 以支持微信语音 / 通话这类永久失焦结束后的自动续播。
+  final handler = KkAudioHandler(AudioPlayer(handleInterruptions: false));
   await AudioService.init(
     builder: () => handler,
     config: const AudioServiceConfig(

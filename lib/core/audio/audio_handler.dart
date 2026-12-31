@@ -1,10 +1,16 @@
+import 'dart:async';
+
 import 'package:audio_service/audio_service.dart';
 import 'package:just_audio/just_audio.dart';
+import 'package:kk_music/core/audio/audio_interruption.dart';
 import 'package:kk_music/core/db/database.dart';
 
 /// 后台播放核心：前台服务 + MediaSession + 通知栏 + 耳机线控。
 class KkAudioHandler extends BaseAudioHandler with SeekHandler {
   final AudioPlayer player;
+
+  /// 音频打断处理：临时失焦收到恢复事件后续播，永久失焦由原生层观察打断方停止后续播。
+  final AudioInterruptionController interruptions;
 
   void Function()? onNext;
   void Function()? onPrevious;
@@ -15,17 +21,20 @@ class KkAudioHandler extends BaseAudioHandler with SeekHandler {
   String? _artFile;
   String? _artFor;
 
-  KkAudioHandler(this.player) {
+  KkAudioHandler(this.player, {AudioInterruptionController? interruptions})
+    : interruptions = interruptions ?? AudioInterruptionController(player) {
     player.playbackEventStream.listen((_) => _broadcast());
     player.playerStateStream.listen((_) => _broadcast());
     player.currentIndexStream.listen((_) => _broadcast());
     player.durationStream.listen((_) => _broadcast());
+    unawaited(this.interruptions.start());
   }
 
   Future<void> loadQueue(List<Song> songs, int initialIndex) async {
     _songs = List.of(songs);
     if (songs.isEmpty) {
       _currentMediaId = null;
+      await interruptions.onUserAction();
       await player.stop();
       return;
     }
@@ -123,11 +132,18 @@ class KkAudioHandler extends BaseAudioHandler with SeekHandler {
     }
   }
 
+  /// 用户主动播放（界面 / 通知栏 / 耳机线控），取消打断后的自动续播。
   @override
-  Future<void> play() => player.play();
+  Future<void> play() async {
+    await interruptions.onUserAction();
+    await player.play();
+  }
 
   @override
-  Future<void> pause() => player.pause();
+  Future<void> pause() async {
+    await interruptions.onUserAction();
+    await player.pause();
+  }
 
   @override
   Future<void> seek(Duration position) => player.seek(position);
@@ -140,6 +156,7 @@ class KkAudioHandler extends BaseAudioHandler with SeekHandler {
 
   @override
   Future<void> stop() async {
+    await interruptions.onUserAction();
     await player.stop();
     _currentMediaId = null;
     _currentArt = null;
