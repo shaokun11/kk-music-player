@@ -90,6 +90,8 @@ class KkAudioHandler extends BaseAudioHandler with SeekHandler {
   }
 
   void _broadcast() {
+    // 原生层据此在系统播放状态回调里把自己的播放器排除在外
+    interruptions.setPlaying(player.playing);
     final index = player.currentIndex ?? 0;
     if (index >= 0 && index < _songs.length) {
       _pushMediaItem(_songs[index]);

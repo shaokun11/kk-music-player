@@ -49,7 +49,7 @@ void main() {
   late _FakePlayer player;
   late StreamController<AudioInterruptionEvent> interruptions;
   late StreamController<void> noisy;
-  late List<String> nativeCalls;
+  late List<MethodCall> nativeCalls;
   late AudioInterruptionController controller;
 
   Future<void> settle([int turns = 4]) async {
@@ -58,19 +58,30 @@ void main() {
     }
   }
 
-  /// 模拟原生层观察到打断方停止播放。
-  Future<void> interrupterStopped() async {
+  /// 模拟原生层观察结束：heard 为 true 表示打断方确实出过声。
+  Future<void> watcherDone({bool heard = true}) async {
     final delivered = Completer<void>();
     ServicesBinding.instance.channelBuffers.push(
       channel.name,
       const StandardMethodCodec().encodeMethodCall(
-        const MethodCall('onInterrupterStopped'),
+        MethodCall('onInterrupterStopped', heard),
       ),
       (_) => delivered.complete(),
     );
     await delivered.future;
     await settle();
   }
+
+  AudioInterruptionController create(
+    _FakePlayer target, {
+    Future<bool> Function()? ensureFocus,
+  }) => AudioInterruptionController.custom(
+    target,
+    interruptions.stream,
+    noisy.stream,
+    channel: channel,
+    ensureFocus: ensureFocus,
+  );
 
   setUp(() async {
     player = _FakePlayer();
@@ -79,15 +90,10 @@ void main() {
     nativeCalls = [];
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(channel, (call) async {
-          nativeCalls.add(call.method);
+          nativeCalls.add(call);
           return true;
         });
-    controller = AudioInterruptionController.custom(
-      player,
-      interruptions.stream,
-      noisy.stream,
-      channel: channel,
-    );
+    controller = create(player);
     await controller.start();
   });
 
@@ -132,44 +138,66 @@ void main() {
       interruptions.add(_beginUnknown);
       await settle();
       expect(player.playing, isFalse);
-      expect(nativeCalls, ['armResumeWatcher']);
+      expect(nativeCalls.map((c) => c.method), ['armResumeWatcher']);
 
-      await interrupterStopped();
+      await watcherDone(heard: true);
       expect(player.playing, isTrue);
       expect(player.playCount, 1);
-      expect(nativeCalls, contains('disarmResumeWatcher'));
+      // 原生层通知前已自行 disarm，Dart 侧不再重复通知
+      expect(nativeCalls.map((c) => c.method), ['armResumeWatcher']);
+    });
+
+    test('打断方从未出声（只是抢了焦点）则保持暂停', () async {
+      interruptions.add(_beginUnknown);
+      await settle();
+      await watcherDone(heard: false);
+      expect(player.playing, isFalse);
+      expect(player.playCount, 0);
+
+      // 之后再收到恢复事件也不会误触发续播
+      interruptions.add(_endPause);
+      await settle();
+      expect(player.playCount, 0);
     });
 
     test('用户手动暂停后不再自动续播', () async {
       interruptions.add(_beginUnknown);
       await settle();
       await controller.onUserAction();
-      expect(nativeCalls, ['armResumeWatcher', 'disarmResumeWatcher']);
+      expect(nativeCalls.map((c) => c.method), [
+        'armResumeWatcher',
+        'disarmResumeWatcher',
+      ]);
 
-      await interrupterStopped();
+      await watcherDone(heard: true);
       expect(player.playing, isFalse);
       expect(player.playCount, 0);
     });
 
-    test('首次激活失败时稍后重试一次', () async {
+    test('首次激活失败但重新申请到焦点时重试一次', () async {
       final flaky = _FakePlayer(playFailsOnce: true);
-      final retryController = AudioInterruptionController.custom(
-        flaky,
-        interruptions.stream,
-        noisy.stream,
-        channel: channel,
-      );
+      final retryController = create(flaky, ensureFocus: () async => true);
       addTearDown(retryController.dispose);
       await retryController.start();
       interruptions.add(_beginUnknown);
       await settle();
-      expect(nativeCalls, contains('armResumeWatcher'));
 
-      await interrupterStopped();
-      // _tryPlay 轮询 6 × 50ms 后判定失败，再等 400ms 重试
-      await Future<void>.delayed(const Duration(milliseconds: 800));
+      await watcherDone(heard: true);
       expect(flaky.playing, isTrue);
       expect(flaky.playCount, 2);
+    });
+
+    test('拿不到音频焦点时不播放，避免"在播放却无声"', () async {
+      final flaky = _FakePlayer(playFailsOnce: true);
+      final retryController = create(flaky, ensureFocus: () async => false);
+      addTearDown(retryController.dispose);
+      await retryController.start();
+      interruptions.add(_beginUnknown);
+      await settle();
+
+      await watcherDone(heard: true);
+      expect(flaky.playing, isFalse);
+      expect(flaky.playCount, 1);
     });
   });
 
@@ -190,7 +218,7 @@ void main() {
       await settle();
       expect(player.playing, isFalse);
 
-      await interrupterStopped();
+      await watcherDone(heard: true);
       interruptions.add(_endPause);
       await settle();
       expect(player.playing, isFalse);
@@ -206,6 +234,17 @@ void main() {
       await settle();
       expect(player.playing, isFalse);
       expect(player.playCount, 0);
+    });
+  });
+
+  group('播放状态同步', () {
+    test('setPlaying 只在状态变化时通知原生层', () async {
+      controller.setPlaying(true);
+      controller.setPlaying(true);
+      controller.setPlaying(false);
+      await settle();
+      final calls = nativeCalls.where((c) => c.method == 'setPlaying').toList();
+      expect(calls.map((c) => c.arguments), [true, false]);
     });
   });
 }

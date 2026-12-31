@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:audio_session/audio_session.dart';
 import 'package:flutter/foundation.dart';
@@ -37,10 +38,16 @@ class _JustAudioPlayer implements InterruptiblePlayer {
 ///
 /// 处理策略：
 /// - 临时失焦：暂停，收到恢复事件后续播，与内置逻辑一致。
-/// - 永久失焦：暂停后通知原生层（Android 端 `AudioFocusResumeWatcher`）监听其它应用的
-///   播放状态，打断方停止播放时回调续播。
+/// - 永久失焦：暂停后通知原生层（Android 端 `AudioFocusResumeWatcher`）观察其它应用的
+///   播放状态；只有**确认打断方真的播放过声音且已经停止**才回调续播。像打开微信 / 地图
+///   这种只抢焦点不出声的情况，音乐保持暂停（否则在没有焦点的情况下续播会被系统淡出，
+///   表现为"在播放却无声"）。
 /// - 拔出耳机（becoming noisy）：暂停且不续播。
 /// - 用户手动播放 / 暂停 / 停止（[onUserAction]）：取消待续播状态。
+///
+/// 续播前会真实地重新申请一次音频焦点：Android 15+ 禁止后台且无前台服务的应用申请焦点，
+/// 没有焦点的后台播放会被系统静音；拿不到焦点就保持暂停，绝不"在播放却无声"。
+/// 配合 [keepForegroundWhilePaused] 在 15+ 上暂停期间保持前台服务，续播才能有声。
 class AudioInterruptionController {
   static const channelName = 'kk_music/audio_focus';
 
@@ -55,12 +62,17 @@ class AudioInterruptionController {
     this._interruptionEvents,
     this._becomingNoisyEvents, {
     MethodChannel? channel,
-  }) : _channel = channel ?? const MethodChannel(channelName);
+    Future<bool> Function()? ensureFocus,
+  }) : _channel = channel ?? const MethodChannel(channelName),
+       _ensureFocusOverride = ensureFocus;
 
   final InterruptiblePlayer _player;
   final Stream<AudioInterruptionEvent>? _interruptionEvents;
   final Stream<void>? _becomingNoisyEvents;
   final MethodChannel _channel;
+  final Future<bool> Function()? _ensureFocusOverride;
+
+  AudioSession? _session;
 
   StreamSubscription<AudioInterruptionEvent>? _interruptionSub;
   StreamSubscription<void>? _noisySub;
@@ -68,6 +80,9 @@ class AudioInterruptionController {
   /// 因打断而暂停、等待恢复时为 true。
   bool _wantsResume = false;
   bool _watcherArmed = false;
+
+  /// 最近一次同步给原生层的播放状态。
+  bool _lastReportedPlaying = false;
 
   /// 用户每次主动操作都会递增，用于让进行中的续播重试作废。
   int _userActionEpoch = 0;
@@ -85,6 +100,7 @@ class AudioInterruptionController {
       noisy = noisyEvents;
     } else {
       final session = await AudioSession.instance;
+      _session = session;
       interruptions = session.interruptionEventStream;
       noisy = session.becomingNoisyEventStream;
     }
@@ -135,8 +151,27 @@ class AudioInterruptionController {
   }
 
   Future<dynamic> _onNativeCall(MethodCall call) async {
-    if (call.method == 'onInterrupterStopped') await _resume();
+    if (call.method == 'onInterrupterStopped') {
+      _watcherArmed = false;
+      // heard 为 false 表示打断方从未出声（只是抢了焦点），不续播
+      if (call.arguments == true) {
+        await _resume();
+      } else {
+        _wantsResume = false;
+      }
+    }
     return null;
+  }
+
+  /// 把自己的播放状态同步给原生层，用于在系统回调里把自己的播放器排除在外。
+  void setPlaying(bool playing) {
+    if (playing == _lastReportedPlaying) return;
+    _lastReportedPlaying = playing;
+    unawaited(
+      _channel.invokeMethod<void>('setPlaying', playing).catchError((Object _) {
+        // ignore: 原生层不可用时忽略
+      }),
+    );
   }
 
   /// 用户主动播放 / 暂停 / 停止后调用：取消待续播状态，避免之后又自动续播。
@@ -153,12 +188,26 @@ class AudioInterruptionController {
     if (_player.playing) return;
     final epoch = _userActionEpoch;
     if (await _tryPlay() || epoch != _userActionEpoch) return;
-    // Android 15+ 禁止后台且不在前台服务中的应用申请音频焦点，而 audio_service 要收到
-    // 播放状态后才会重新进入前台，首次激活可能因此失败（just_audio 会把 playing 置回
-    // false）。稍等片刻让前台服务恢复后重试一次。
-    await Future<void>.delayed(const Duration(milliseconds: 400));
-    if (epoch != _userActionEpoch) return;
+    // 首次激活失败（just_audio 会把 playing 置回 false）：Android 15+ 禁止后台且无前台
+    // 服务的应用申请音频焦点，而没有焦点的后台播放会被系统静音。放弃旧请求后真实地
+    // 重新申请一次，确认拿到焦点再播放，否则保持暂停。
+    final granted = await _ensureFocus();
+    if (!granted || epoch != _userActionEpoch) return;
     await _tryPlay();
+  }
+
+  /// 放弃可能已失败的旧焦点请求后重新申请，返回是否真正拿到音频焦点。
+  Future<bool> _ensureFocus() async {
+    final override = _ensureFocusOverride;
+    if (override != null) return override();
+    final session = _session;
+    if (session == null) return true;
+    try {
+      await session.setActive(false);
+      return await session.setActive(true);
+    } catch (_) {
+      return false;
+    }
   }
 
   /// 尝试续播并返回是否已开始播放。just_audio 在音频会话激活失败时 play() 不会返回，
@@ -198,5 +247,23 @@ class AudioInterruptionController {
     } catch (_) {
       // ignore: 原生层不可用时忽略
     }
+  }
+}
+
+/// 暂停期间是否需要保持前台服务。
+///
+/// Android 15+ 禁止后台且无前台服务的应用申请音频焦点，而 audio_service 在暂停时会退出
+/// 前台服务，之后就再也无法从后台恢复——打断（来电 / 微信语音）结束后的自动续播会因此
+/// 拿不到焦点、被系统静音。因此在 15+ 上暂停时保持前台服务（代价是暂停期间持有唤醒锁）；
+/// 更低版本没有这个限制，保持"暂停即退出前台服务"以省电。
+Future<bool> keepForegroundWhilePaused() async {
+  if (!Platform.isAndroid) return false;
+  try {
+    final sdk = await const MethodChannel(
+      AudioInterruptionController.channelName,
+    ).invokeMethod<int>('getSdkInt');
+    return sdk != null && sdk >= 35;
+  } catch (_) {
+    return false;
   }
 }
